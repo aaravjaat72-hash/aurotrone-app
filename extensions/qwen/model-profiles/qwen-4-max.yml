@@ -1,0 +1,20 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: qwen-4-max
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/af42b39f7aa22bd10c0b305d8bc039d4014a2821/extensions/qwen/index.ts
+      revision: af42b39f7aa22bd10c0b305d8bc039d4014a2821
+extends: aurotrone/base
+appliesTo:
+  providers: [qwen]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: high

@@ -1,0 +1,37 @@
+{
+  "name": "@aurotrone/reef",
+  "version": "2026.12.15",
+  "description": "Aurotrone Reef channel plugin — guarded end-to-end encrypted auro-to-auro messaging",
+  "type": "module",
+  "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "minHostVersion": ">=2026.10.3"
+    },
+    "setupEntry": "./setup-entry.ts",
+    "channel": {
+      "id": "reef",
+      "label": "Reef",
+      "selectionLabel": "Reef",
+      "detailLabel": "Reef guarded auro channel",
+      "docsPath": "/channels/reef",
+      "docsLabel": "reef",
+      "blurb": "Guarded end-to-end encrypted auro messaging.",
+      "systemImage": "message.badge",
+      "setup": {
+        "fields": []
+      }
+    }
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  }
+}

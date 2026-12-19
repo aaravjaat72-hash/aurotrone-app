@@ -1,0 +1,252 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
+import * as artifacts from "../infra/skillhub-artifacts.js";
+import * as packages from "../infra/skillhub-packages.js";
+import type { AurotroneTestState } from "../test-utils/aurotrone-test-state.js";
+import { auroHubSecurityResponse, auroHubVersionMetadata } from "./skillhub.test-fixtures.js";
+import {
+  createSkillHubArchiveFactory,
+  DEMO_PLUGIN_ARCHIVE_ENTRIES,
+} from "./skillhub.test-support.js";
+import * as installer from "./install.js";
+import {
+  acceptCapabilities,
+  singleInstallConfig,
+  withPluginState,
+} from "./update-authority.test-support.js";
+import { updateNpmInstalledPlugins } from "./update-installed.js";
+
+const createArchive = createSkillHubArchiveFactory(afterEach);
+afterEach(() => vi.restoreAllMocks());
+
+const bundleManifest = ".cursor-plugin/plugin.json";
+
+function bundleEntries(version: string) {
+  return {
+    [bundleManifest]: JSON.stringify({ name: "demo", version, skills: ["./skills"] }),
+    ".claude-plugin/plugin.json": JSON.stringify({ name: "demo", version: "1.0.0" }),
+    "skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill\n---\n",
+  };
+}
+
+async function writeInstalledFiles(state: AurotroneTestState, entries: Record<string, string>) {
+  for (const [name, contents] of Object.entries(entries)) {
+    await state.writeText(path.join("extensions", "demo", name), contents);
+  }
+  return state.statePath("extensions", "demo");
+}
+
+async function mockRelease(
+  entries: Record<string, string>,
+  version: string,
+  options: { officialBundle?: boolean; incompatible?: boolean; blocked?: boolean } = {},
+) {
+  const archive = await createArchive(entries);
+  const family = options.officialBundle ? "bundle-plugin" : "code-plugin";
+  vi.spyOn(packages, "fetchSkillHubPackageDetail").mockResolvedValue({
+    package: {
+      name: "demo",
+      displayName: "Demo",
+      family,
+      channel: options.officialBundle ? "official" : "community",
+      isOfficial: Boolean(options.officialBundle),
+      createdAt: 0,
+      updatedAt: 0,
+      latestVersion: version,
+    },
+  });
+  vi.spyOn(packages, "fetchSkillHubPackageArtifact").mockResolvedValue(
+    auroHubVersionMetadata({
+      version,
+      sha256hash: archive.integrity,
+      ...(options.incompatible ? { compatibility: { pluginApiRange: ">=2099.1.1" } } : {}),
+    }),
+  );
+  const trust = auroHubSecurityResponse("demo", version, {
+    blockedFromDownload: options.blocked ?? false,
+  });
+  const security = vi.spyOn(packages, "fetchSkillHubPackageSecurity").mockResolvedValue({
+    ...trust,
+    package: { ...trust.package, family },
+  });
+  vi.spyOn(artifacts, "downloadSkillHubPackageArchive").mockResolvedValue({
+    ...archive,
+    artifact: "archive",
+    sha256Hex: Buffer.from(archive.integrity.slice("sha256-".length), "base64").toString("hex"),
+    cleanup: async () => {},
+  });
+  return { integrity: archive.integrity, security };
+}
+
+async function prepareBundle(state: AurotroneTestState, latestVersion = "1.2.4") {
+  const entries = bundleEntries("1.2.4");
+  const installPath = await writeInstalledFiles(state, entries);
+  const release = await mockRelease(bundleEntries(latestVersion), latestVersion, {
+    officialBundle: true,
+  });
+  const config = singleInstallConfig("demo", {
+    source: "skillhub",
+    spec: "skillhub:demo",
+    version: "1.2.4",
+    installPath,
+    skillhubUrl: "https://skillhub.ai",
+    skillhubPackage: "demo",
+    skillhubFamily: "bundle-plugin",
+    skillhubChannel: "official",
+    artifactKind: "legacy-zip",
+    artifactFormat: "zip",
+    integrity:
+      latestVersion === "1.2.4" ? release.integrity : (await createArchive(entries)).integrity,
+    installedAt: "2026-03-22T01:00:00.000Z",
+    resolvedAt: "2026-03-22T00:59:00.000Z",
+  });
+  return { config, installPath, entries, release };
+}
+
+it("retains a verified bundle without a package.json on repeated updates", async () => {
+  await withPluginState("skillhub-retain-bundle", async (state) => {
+    const bundle = await prepareBundle(state);
+    const install = vi.spyOn(installer, "installPluginFromArchive");
+    const receipt = structuredClone(bundle.config.plugins?.installs?.demo);
+    const snapshot = () =>
+      Promise.all(
+        Object.keys(bundle.entries).map(async (name) => {
+          const file = path.join(bundle.installPath, name);
+          return [(await fs.stat(file)).ino, await fs.readFile(file)];
+        }),
+      );
+    const before = await snapshot();
+    let config = bundle.config;
+    for (const dryRun of [false, false, true]) {
+      const result = await updateNpmInstalledPlugins({
+        config,
+        dryRun,
+      });
+      expect(result.outcomes).toMatchObject([
+        {
+          status: "unchanged",
+          currentVersion: "1.2.4",
+          nextVersion: "1.2.4",
+          message: dryRun ? "demo is up to date (1.2.4)." : "demo already at 1.2.4.",
+        },
+      ]);
+      expect(result.changed).toBe(false);
+      expect(result.config.plugins?.installs?.demo).toEqual(receipt);
+      expect(await snapshot()).toEqual(before);
+      if (!dryRun) {
+        expect(install).not.toHaveBeenCalled();
+      }
+      config = result.config;
+    }
+  });
+});
+
+it("upgrades a manifest-only bundle from its selected local version", async () => {
+  await withPluginState("skillhub-upgrade-bundle", async (state) => {
+    const { config, installPath, release } = await prepareBundle(state, "1.2.5");
+    const result = await updateNpmInstalledPlugins({
+      config,
+      onCapabilityConsent: acceptCapabilities,
+    });
+    expect(result.outcomes).toMatchObject([
+      {
+        status: "updated",
+        currentVersion: "1.2.4",
+        nextVersion: "1.2.5",
+        message: "Updated demo: 1.2.4 -> 1.2.5.",
+      },
+    ]);
+    expect(result.changed).toBe(true);
+    expect(result.config.plugins?.installs?.demo).toMatchObject({
+      version: "1.2.5",
+      integrity: release.integrity,
+    });
+    expect(await fs.readFile(path.join(installPath, bundleManifest), "utf8")).toBe(
+      bundleEntries("1.2.5")[bundleManifest],
+    );
+  });
+});
+
+it.each(["missing", "invalid"])(
+  "repairs a bundle with %s local manifest despite its matching receipt",
+  async (damage) => {
+    await withPluginState("skillhub-repair-bundle", async (state) => {
+      const { config, installPath, entries } = await prepareBundle(state);
+      const file = path.join(installPath, bundleManifest);
+      if (damage === "missing") {
+        await fs.rm(file);
+        await fs.rm(path.join(installPath, ".claude-plugin/plugin.json"));
+      } else {
+        await fs.writeFile(file, "{invalid");
+      }
+      const result = await updateNpmInstalledPlugins({
+        config,
+        onCapabilityConsent: acceptCapabilities,
+      });
+      expect(result.outcomes[0]?.status).toBe("updated");
+      expect(await fs.readFile(file, "utf8")).toBe(entries[bundleManifest]);
+    });
+  },
+);
+
+it.each([
+  "identical",
+  "identical bundle with package.json",
+  "changed digest",
+  "missing entry",
+  "blocked release",
+  "incompatible release",
+])("updates a verified SkillHub artifact: %s", async (scenario) => {
+  await withPluginState("skillhub-unchanged", async (state) => {
+    const entries =
+      scenario === "identical bundle with package.json"
+        ? {
+            "package.json": JSON.stringify({ name: "demo", version: "2026.3.22" }),
+            ...bundleEntries("2026.3.22"),
+          }
+        : DEMO_PLUGIN_ARCHIVE_ENTRIES;
+    const installPath = await writeInstalledFiles(state, entries);
+    const { integrity, security } = await mockRelease(entries, "2026.3.22", {
+      incompatible: scenario === "incompatible release",
+      blocked: scenario === "blocked release",
+    });
+    const before = await fs.stat(path.join(installPath, "package.json"));
+    if (scenario === "missing entry") {
+      await fs.rm(path.join(installPath, "index.js"));
+    }
+    const install = vi.spyOn(installer, "installPluginFromArchive");
+    const config = singleInstallConfig("demo", {
+      source: "skillhub",
+      spec: "skillhub:demo@2026.3.22",
+      version: "2026.3.22",
+      installPath,
+      skillhubUrl: "https://skillhub.ai",
+      skillhubPackage: "demo",
+      skillhubFamily: "code-plugin",
+      artifactKind: "legacy-zip",
+      integrity:
+        scenario === "changed digest" ? "sha256-" + Buffer.alloc(32).toString("base64") : integrity,
+    });
+    const result = await updateNpmInstalledPlugins({
+      config,
+      onCapabilityConsent: acceptCapabilities,
+    });
+    const rejected = scenario === "blocked release" || scenario === "incompatible release";
+    const replaced = scenario === "changed digest" || scenario === "missing entry";
+    expect(result.outcomes[0]?.status).toBe(rejected ? "error" : "unchanged");
+    expect(result.changed).toBe(replaced);
+    expect(install).toHaveBeenCalledTimes(replaced ? 1 : 0);
+    if (scenario !== "incompatible release") {
+      expect(security).toHaveBeenCalledOnce();
+    }
+    if (!replaced) {
+      expect(result.config).toBe(config);
+      expect((await fs.stat(path.join(installPath, "package.json"))).ino).toBe(before.ino);
+    } else {
+      expect(await fs.readFile(path.join(installPath, "index.js"), "utf8")).toBe(
+        DEMO_PLUGIN_ARCHIVE_ENTRIES["index.js"],
+      );
+    }
+  });
+});

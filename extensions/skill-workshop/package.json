@@ -1,0 +1,19 @@
+{
+  "name": "@aurotrone/skill-workshop",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone Skill Workshop plugin",
+  "type": "module",
+  "dependencies": {
+    "@aurotrone/gateway-protocol": "workspace:*",
+    "typebox": "1.4.5"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

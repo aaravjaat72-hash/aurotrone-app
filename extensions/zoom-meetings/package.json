@@ -1,0 +1,44 @@
+{
+  "name": "@aurotrone/zoom-meetings",
+  "version": "2026.12.15",
+  "description": "Aurotrone Zoom browser meeting participant plugin.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/zoom-meetings",
+      "npmSpec": "@aurotrone/zoom-meetings",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.9.8"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

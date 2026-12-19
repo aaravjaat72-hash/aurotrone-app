@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Onboarding
+    url: https://community.github.com/aaravjaat72-hash/aurotrone-app/
+    about: "For official Aurotrone support with onboarding and setup, visit community.github.com/aaravjaat72-hash/aurotrone-app."
+  - name: Support
+    url: https://community.github.com/aaravjaat72-hash/aurotrone-app/
+    about: "For official Aurotrone support, visit community.github.com/aaravjaat72-hash/aurotrone-app."

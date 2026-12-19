@@ -1,0 +1,47 @@
+{
+  "name": "@aurotrone/google-meet",
+  "version": "2026.12.15",
+  "description": "Aurotrone Google Meet participant plugin for joining calls through Chrome or Twilio transports.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "jszip": "3.10.2",
+    "typebox": "1.4.5"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/google-meet",
+      "npmSpec": "@aurotrone/google-meet",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.4.20"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15"
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

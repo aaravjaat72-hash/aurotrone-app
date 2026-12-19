@@ -1,0 +1,58 @@
+import type { TranslationMap } from "../lib/types.ts";
+import { en } from "./en.ts";
+
+const enLabs = {
+  labsPage: {
+    decisionAssistance: {
+      title: "Decision assistance",
+      description: "Enable experimental assistance from your configured Decision model.",
+      optedIn: "Preference saved.",
+      loading: "Loading setting…",
+      unavailable: "Couldn’t load this setting. Reconnect or refresh to try again.",
+      refresh: "Refresh configuration",
+    },
+    usageRankedToolIndex: {
+      title: "Usage-ranked tool index",
+      description:
+        "Prefer frequently and recently used tools in Code Mode, Tool Search, and MCP tool directory prompt indexes. Off by default. Stores tool IDs, scores, and timestamps for 90 days in operator-owned storage, excluding incognito sessions. Changes apply at the next prompt-prefix boundary. Inspect, import, or reset with aurotrone tools usage.",
+    },
+    composerPredictions: {
+      title: "Composer predictions",
+      description:
+        "Suggest a next message after a reply in the active conversation. Adds a tool-free model call using conversation context. Tab accepts the suggestion into your draft; it never sends automatically. Off by default.",
+      model: "Prediction model",
+      modelDescription:
+        "Utility uses the agent’s utility model and may try its configured fallback models. Session uses the current session model; Default uses the agent’s configured primary model. Without a utility model, Utility skips predictions.",
+      utility: "Utility model (recommended)",
+      conversation: "Session model",
+      default: "Default model",
+    },
+    chatBubbles: {
+      title: "Speech bubbles",
+      description:
+        "Try speech bubbles with compact tool activity. Home uses bubbles by default while enabled; each browser keeps its explicit conversation choices. Disabling this lab restores the standard view without clearing those choices.",
+    },
+    hostDesktop: {
+      title: "Desktop on the computer running Aurotrone",
+      description:
+        "Watch and control the computer running Aurotrone from the Desktop panel through its existing VNC or Screen Sharing server.",
+    },
+    aurotroneId: {
+      title: "Aurotrone ID remote access",
+      description:
+        "Open this auro from your other devices and invite people. To get started, sign in from the account menu and choose Turn on remote access. Manage who has access on the Access page. While off, this feature does not contact Aurotrone ID.",
+    },
+    workerDesktop: {
+      title: "Cloud device desktop",
+      description:
+        "Watch and control cloud device desktops from Taskbox AWS, Azure, or Hetzner profiles with desktop support enabled.",
+    },
+  },
+} satisfies TranslationMap;
+
+export const registerLabsEnglish = Object.assign(
+  () => {
+    Object.assign(en.labsPage, enLabs.labsPage);
+  },
+  { catalog: enLabs },
+);

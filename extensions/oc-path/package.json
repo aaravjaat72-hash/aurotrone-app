@@ -1,0 +1,30 @@
+{
+  "name": "@aurotrone/oc-path",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone oc:// workspace path plugin",
+  "type": "module",
+  "dependencies": {
+    "diff": "9.0.0",
+    "jsonc-parser": "3.3.1",
+    "markdown-it": "15.0.3",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "@aurotrone/onnx",
+  "version": "2026.12.15",
+  "description": "Local ONNX decision models for Aurotrone",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
+    "typebox": "1.4.5"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "1.31.1"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/onnx",
+      "npmSpec": "@aurotrone/onnx",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.9.6"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "bundledDist": false,
+      "aurotroneVersion": "2026.12.15",
+      "workerEntries": [
+        "./src/inference.worker.ts"
+      ],
+      "staticAssets": [
+        {
+          "source": "scripts/export-gliclass-instruct.py",
+          "output": "scripts/export-gliclass-instruct.py"
+        }
+      ]
+    },
+    "release": {
+      "bundleRuntimeDependencies": false,
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

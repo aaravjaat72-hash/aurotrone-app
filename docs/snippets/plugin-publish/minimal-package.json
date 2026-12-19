@@ -1,0 +1,24 @@
+{
+  "name": "@myorg/aurotrone-my-plugin",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "typebox": "1.4.3"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.3.24-beta.2"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.3.24-beta.2",
+      "minGatewayVersion": "2026.3.24-beta.2"
+    },
+    "build": {
+      "aurotroneVersion": "2026.3.24-beta.2",
+      "pluginSdkVersion": "2026.3.24-beta.2"
+    }
+  }
+}

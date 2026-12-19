@@ -1,0 +1,61 @@
+{
+  "name": "@aurotrone/team-reports",
+  "version": "2026.12.15",
+  "description": "Aurotrone team activity reports plugin (GitHub org + Discord activity with model summaries)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/team-reports",
+      "npmSpec": "@aurotrone/team-reports",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.9.2"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false,
+      "workerEntries": [
+        "./src/store.worker.ts",
+        "./src/run.worker.ts"
+      ],
+      "staticAssets": [
+        {
+          "source": "./src/team-reports-schema.postgres.sql",
+          "output": "./src/team-reports-schema.postgres.sql"
+        },
+        {
+          "source": "./assets/crab.avif",
+          "output": "assets/crab.avif"
+        }
+      ]
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

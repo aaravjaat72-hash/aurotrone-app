@@ -1,0 +1,53 @@
+{
+  "name": "@aurotrone/logbook",
+  "version": "2026.12.15",
+  "description": "Aurotrone automatic work journal plugin",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "build": {
+      "bundledDist": true,
+      "staticAssets": [
+        {
+          "source": "./src/logbook-schema.postgres.sql",
+          "output": "./src/logbook-schema.postgres.sql"
+        }
+      ],
+      "workerEntries": [
+        "./src/store.worker.ts"
+      ],
+      "aurotroneVersion": "2026.12.15"
+    },
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/logbook",
+      "npmSpec": "@aurotrone/logbook",
+      "defaultChoice": "skillhub",
+      "minHostVersion": ">=2026.9.5"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  }
+}

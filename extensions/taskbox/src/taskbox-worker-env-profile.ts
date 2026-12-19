@@ -1,0 +1,39 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { WorkerProviderError } from "aurotrone/plugin-sdk/plugin-entry";
+import { resolvePreferredAurotroneTmpDir } from "aurotrone/plugin-sdk/temp-path";
+
+export async function withTaskboxWorkerEnvProfile<Result>(
+  values: Record<string, string> | undefined,
+  run: (names: string[], path: string | undefined, childEnv: NodeJS.ProcessEnv) => Promise<Result>,
+): Promise<Result> {
+  const entries = Object.entries(values ?? {});
+  const names = entries.map(([name]) => name);
+  let directory: string | undefined;
+  try {
+    let profilePath: string | undefined;
+    if (entries.length > 0) {
+      const profile = entries
+        .map(([name, value]) => {
+          if (["\0", "\r", "\n", "`", "$("].some((unsafe) => value.includes(unsafe))) {
+            throw new WorkerProviderError(
+              `Taskbox setup environment value cannot be represented safely: ${name}`,
+            );
+          }
+          return `${name}="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+        })
+        .join("\n");
+      directory = await mkdtemp(join(resolvePreferredAurotroneTmpDir(), "aurotrone-taskbox-env-"));
+      profilePath = join(directory, "setup.env");
+      await writeFile(profilePath, `${profile}\n`, { mode: 0o600, flag: "wx" });
+    }
+    return await run(names, profilePath, {
+      ...Object.fromEntries(names.map((name) => [name, undefined])),
+      TASKBOX_ENV_ALLOW: ",",
+    });
+  } finally {
+    if (directory) {
+      await rm(directory, { force: true, recursive: true });
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@aurotrone/muse",
+  "version": "2026.12.15",
+  "description": "Aurotrone Muse Code agent runtime plugin (registers a `muse` AgentHarness backed by @muse-code/sdk over the Muse Session Protocol to the Muse Code CLI)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "@muse-code/sdk": "1.4.25"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/muse",
+      "npmSpec": "@aurotrone/muse",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.10.2"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false
+    },
+    "release": {
+      "bundleRuntimeDependencies": false,
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

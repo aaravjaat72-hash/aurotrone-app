@@ -1,0 +1,32 @@
+/* Aurotrone source: "Aurotrone uses Bluetooth to securely set up a nearby ESP device when you choose device setup." */
+"NSBluetoothAlwaysUsageDescription" = "يستخدم Aurotrone تقنية Bluetooth لإعداد جهاز ESP قريب بأمان عندما تختار إعداد جهاز.";
+/* Aurotrone source: "Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSCalendarsFullAccessUsageDescription" = "يستخدم Aurotrone تقويماتك لعرض الأحداث وسياق الجدولة عند تمكين الوصول إلى التقويم. وعندما يستخدم مساعدك تفاصيل الأحداث، يرسلها Aurotrone عبر بوابة Gateway المقترنة إلى مزوّد الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSCalendarsUsageDescription" = "يستخدم Aurotrone تقويماتك لعرض الأحداث وسياق الجدولة عند تمكين الوصول إلى التقويم. وعندما يستخدم مساعدك تفاصيل الأحداث، يرسلها Aurotrone عبر بوابة Gateway المقترنة إلى مزوّد الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone uses your calendars to add events when you enable calendar access. When your assistant adds an event, Aurotrone sends its details through your paired Gateway to your configured AI provider." */
+"NSCalendarsWriteOnlyAccessUsageDescription" = "يستخدم Aurotrone تقويماتك لإضافة أحداث عند تمكين الوصول إلى التقويم. عندما يضيف مساعدك حدثًا، يرسل Aurotrone تفاصيله عبر Gateway المقترن إلى مزوّد الذكاء الاصطناعي الذي حددته في الإعدادات.";
+/* Aurotrone source: "Aurotrone uses the camera when you scan a Gateway or device setup QR code or ask your paired Gateway or assistant to capture a photo or short video from this iPhone, for example to connect to your Gateway or show your assistant a document, device screen, or workspace." */
+"NSCameraUsageDescription" = "يستخدم Aurotrone الكاميرا عندما تمسح رمز QR لإعداد Gateway أو جهاز، أو تطلب من Gateway المقترنة أو من مساعدك التقاط صورة أو مقطع فيديو قصير باستخدام هذا الـ iPhone، وذلك مثلاً للاتصال بـ Gateway الخاصة بك أو لعرض مستند أو شاشة جهاز أو مساحة عمل على مساعدك.";
+/* Aurotrone source: "Aurotrone uses your contacts so you can search and reference people while using the assistant. When your assistant uses contact details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSContactsUsageDescription" = "يستخدم Aurotrone جهات اتصالك لتتمكن من البحث عن الأشخاص والإشارة إليهم أثناء استخدام المساعد. عندما يستخدم مساعدك تفاصيل جهات الاتصال، يرسلها Aurotrone عبر Gateway المقترنة إلى مزوّد الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone reads your steps, sleep, resting heart rate, and workouts from the Apple Health app to create summaries you request and send them through your Gateway to your configured AI provider." */
+"NSHealthShareUsageDescription" = "يقرأ Aurotrone خطواتك ونومك ومعدل نبض قلبك أثناء الراحة وتمارينك من تطبيق Apple Health لإنشاء الملخصات التي تطلبها وإرسالها عبر Gateway إلى مزود الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone does not write to the Apple Health app. It uses read-only data to create summaries you request and send them through your Gateway to your configured AI provider." */
+"NSHealthUpdateUsageDescription" = "لا يكتب Aurotrone أي بيانات إلى تطبيق Apple Health. بل يستخدم البيانات بصلاحية القراءة فقط لإنشاء الملخصات التي تطلبها وإرسالها عبر Gateway إلى موفّر الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone discovers and connects to your Aurotrone gateway on the local network." */
+"NSLocalNetworkUsageDescription" = "يكتشف Aurotrone بوابة Aurotrone على الشبكة المحلية ويتصل بها.";
+/* Aurotrone source: "Aurotrone can share your location in the background when you enable Always. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "يمكن لـ Aurotrone مشاركة موقعك في الخلفية عند تفعيل خيار Always. عندما يستخدم مساعدك موقعك، يرسله Aurotrone عبر البوابة المقترنة إلى مزوّد الذكاء الاصطناعي الذي أعددته.";
+/* Aurotrone source: "Aurotrone uses your location when you allow location sharing. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSLocationWhenInUseUsageDescription" = "يستخدم Aurotrone موقعك عندما تسمح بمشاركة الموقع. وعندما يستخدم مساعدك موقعك، يرسله Aurotrone عبر البوابة المقترنة إلى مزوّد الذكاء الاصطناعي الذي حددته في الإعدادات.";
+/* Aurotrone source: "Aurotrone uses the microphone for realtime chat, voice wake, push-to-talk, and voice notes." */
+"NSMicrophoneUsageDescription" = "يستخدم Aurotrone الميكروفون للدردشة في الوقت الفعلي، والتنشيط الصوتي، والضغط للتحدث، والملاحظات الصوتية.";
+/* Aurotrone source: "Aurotrone may use motion data to support device-aware interactions and automations. When your assistant uses motion data, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSMotionUsageDescription" = "قد يستخدم Aurotrone بيانات الحركة لدعم التفاعلات وعمليات الأتمتة التي تراعي حالة الجهاز. عندما يستخدم مساعدك بيانات الحركة، يرسلها Aurotrone عبر Gateway المقترنة بجهازك إلى مزوّد الذكاء الاصطناعي الذي حددته في الإعدادات.";
+/* Aurotrone source: "Aurotrone lets your assistant read photos you allow and lets you choose photos to share." */
+"NSPhotoLibraryUsageDescription" = "يتيح Aurotrone لمساعدك قراءة الصور التي تسمح بها، ويتيح لك اختيار الصور لمشاركتها.";
+/* Aurotrone source: "Aurotrone uses your reminders to list, add, and complete tasks when you enable reminders access." */
+"NSRemindersFullAccessUsageDescription" = "يستخدم Aurotrone تذكيراتك لعرض المهام وإضافتها وإكمالها عند تمكين الوصول إلى التذكيرات.";
+/* Aurotrone source: "Aurotrone uses on-device speech recognition for talk mode and voice wake." */
+"NSSpeechRecognitionUsageDescription" = "يستخدم Aurotrone ميزة التعرّف على الكلام على الجهاز لوضع التحدث والتنشيط الصوتي.";

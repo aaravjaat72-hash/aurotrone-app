@@ -1,0 +1,32 @@
+/* Aurotrone source: "Aurotrone uses Bluetooth to securely set up a nearby ESP device when you choose device setup." */
+"NSBluetoothAlwaysUsageDescription" = "Aurotrone ใช้ Bluetooth เพื่อตั้งค่าอุปกรณ์ ESP ที่อยู่ใกล้เคียงอย่างปลอดภัยเมื่อคุณเลือกตั้งค่าอุปกรณ์";
+/* Aurotrone source: "Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSCalendarsFullAccessUsageDescription" = "Aurotrone ใช้ปฏิทินของคุณเพื่อแสดงกิจกรรมและบริบทเกี่ยวกับการจัดตารางเวลาเมื่อคุณเปิดใช้งานการเข้าถึงปฏิทิน เมื่อผู้ช่วยของคุณใช้รายละเอียดกิจกรรม Aurotrone จะส่งรายละเอียดเหล่านั้นผ่าน Gateway ที่จับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSCalendarsUsageDescription" = "Aurotrone ใช้ปฏิทินของคุณเพื่อแสดงกิจกรรมและบริบทเกี่ยวกับการจัดตารางเวลาเมื่อคุณเปิดใช้งานการเข้าถึงปฏิทิน เมื่อผู้ช่วยของคุณใช้รายละเอียดกิจกรรม Aurotrone จะส่งรายละเอียดเหล่านั้นผ่าน Gateway ที่จับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone uses your calendars to add events when you enable calendar access. When your assistant adds an event, Aurotrone sends its details through your paired Gateway to your configured AI provider." */
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Aurotrone ใช้ปฏิทินของคุณเพื่อเพิ่มกิจกรรมเมื่อคุณเปิดใช้งานการเข้าถึงปฏิทิน เมื่อผู้ช่วยของคุณเพิ่มกิจกรรม Aurotrone จะส่งรายละเอียดของกิจกรรมนั้นผ่าน Gateway ที่จับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone uses the camera when you scan a Gateway or device setup QR code or ask your paired Gateway or assistant to capture a photo or short video from this iPhone, for example to connect to your Gateway or show your assistant a document, device screen, or workspace." */
+"NSCameraUsageDescription" = "Aurotrone ใช้กล้องเมื่อคุณสแกนรหัส QR สำหรับตั้งค่า Gateway หรืออุปกรณ์ หรือเมื่อคุณขอให้ Gateway ที่จับคู่ไว้หรือผู้ช่วยถ่ายภาพหรือวิดีโอสั้นๆ จาก iPhone เครื่องนี้ เช่น เพื่อเชื่อมต่อกับ Gateway ของคุณ หรือให้ผู้ช่วยดูเอกสาร หน้าจออุปกรณ์ หรือพื้นที่ทำงาน";
+/* Aurotrone source: "Aurotrone uses your contacts so you can search and reference people while using the assistant. When your assistant uses contact details, Aurotrone sends them through your paired Gateway to your configured AI provider." */
+"NSContactsUsageDescription" = "Aurotrone ใช้รายชื่อผู้ติดต่อของคุณเพื่อให้คุณค้นหาและอ้างอิงถึงบุคคลต่าง ๆ ขณะใช้ผู้ช่วยได้ เมื่อผู้ช่วยใช้รายละเอียดผู้ติดต่อ Aurotrone จะส่งข้อมูลเหล่านั้นผ่าน Gateway ที่คุณจับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone reads your steps, sleep, resting heart rate, and workouts from the Apple Health app to create summaries you request and send them through your Gateway to your configured AI provider." */
+"NSHealthShareUsageDescription" = "Aurotrone อ่านข้อมูลจำนวนก้าว การนอนหลับ อัตราการเต้นของหัวใจขณะพัก และการออกกำลังกายของคุณจากแอป Apple Health เพื่อสร้างสรุปตามที่คุณร้องขอ และส่งสรุปผ่าน Gateway ของคุณไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone does not write to the Apple Health app. It uses read-only data to create summaries you request and send them through your Gateway to your configured AI provider." */
+"NSHealthUpdateUsageDescription" = "Aurotrone จะไม่เขียนข้อมูลลงในแอป Apple Health แต่จะใช้ข้อมูลแบบอ่านอย่างเดียวเพื่อสร้างสรุปตามที่คุณร้องขอ และส่งสรุปเหล่านั้นผ่าน Gateway ของคุณไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone discovers and connects to your Aurotrone gateway on the local network." */
+"NSLocalNetworkUsageDescription" = "Aurotrone ค้นหาและเชื่อมต่อกับ Gateway ของ Aurotrone ของคุณบนเครือข่ายภายใน";
+/* Aurotrone source: "Aurotrone can share your location in the background when you enable Always. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Aurotrone สามารถแชร์ตำแหน่งของคุณในเบื้องหลังได้เมื่อคุณเปิดใช้ Always เมื่อผู้ช่วยของคุณใช้ตำแหน่งของคุณ Aurotrone จะส่งข้อมูลตำแหน่งผ่าน Gateway ที่จับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone uses your location when you allow location sharing. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSLocationWhenInUseUsageDescription" = "Aurotrone ใช้ตำแหน่งที่ตั้งของคุณเมื่อคุณอนุญาตให้แชร์ตำแหน่งที่ตั้ง เมื่อผู้ช่วยของคุณใช้ตำแหน่งที่ตั้งของคุณ Aurotrone จะส่งข้อมูลนี้ผ่าน Gateway ที่จับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone uses the microphone for realtime chat, voice wake, push-to-talk, and voice notes." */
+"NSMicrophoneUsageDescription" = "Aurotrone ใช้ไมโครโฟนสำหรับการสนทนาแบบเรียลไทม์ การปลุกด้วยเสียง การกดเพื่อพูด และบันทึกเสียง";
+/* Aurotrone source: "Aurotrone may use motion data to support device-aware interactions and automations. When your assistant uses motion data, Aurotrone sends it through your paired Gateway to your configured AI provider." */
+"NSMotionUsageDescription" = "Aurotrone อาจใช้ข้อมูลการเคลื่อนไหวเพื่อรองรับการโต้ตอบและการทำงานอัตโนมัติที่ปรับตามสถานะของอุปกรณ์ เมื่อผู้ช่วยของคุณใช้ข้อมูลการเคลื่อนไหว Aurotrone จะส่งข้อมูลดังกล่าวผ่าน Gateway ที่คุณจับคู่ไว้ไปยังผู้ให้บริการ AI ที่คุณกำหนดค่าไว้";
+/* Aurotrone source: "Aurotrone lets your assistant read photos you allow and lets you choose photos to share." */
+"NSPhotoLibraryUsageDescription" = "Aurotrone ช่วยให้ผู้ช่วยของคุณอ่านรูปภาพที่คุณอนุญาตให้เข้าถึง และให้คุณเลือกรูปภาพที่จะแชร์ได้";
+/* Aurotrone source: "Aurotrone uses your reminders to list, add, and complete tasks when you enable reminders access." */
+"NSRemindersFullAccessUsageDescription" = "Aurotrone ใช้รายการเตือนความจำของคุณเพื่อแสดงรายการ เพิ่ม และทำเครื่องหมายงานว่าเสร็จแล้ว เมื่อคุณอนุญาตให้เข้าถึงรายการเตือนความจำ";
+/* Aurotrone source: "Aurotrone uses on-device speech recognition for talk mode and voice wake." */
+"NSSpeechRecognitionUsageDescription" = "Aurotrone ใช้การรู้จำเสียงพูดบนอุปกรณ์สำหรับโหมดสนทนาและการปลุกด้วยเสียง";

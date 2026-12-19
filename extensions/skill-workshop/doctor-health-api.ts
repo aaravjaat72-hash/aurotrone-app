@@ -1,0 +1,71 @@
+import { listAgentIds } from "aurotrone/plugin-sdk/agent-scope-runtime";
+import type { HealthCheck, HealthFinding } from "aurotrone/plugin-sdk/health";
+import { resolveEffectiveEnableState } from "aurotrone/plugin-sdk/plugin-config-runtime";
+import { resolveSkillWorkshopConfig } from "./src/config.js";
+import {
+  detectSkillWorkshopToolPolicyDiagnostic,
+  type ExplainToolAvailability,
+} from "./src/tool-policy-diagnostic.js";
+
+const SKILL_WORKSHOP_TOOL_POLICY_CHECK_ID = "skill-workshop/tool-policy";
+
+function createSkillWorkshopToolPolicyCheck(
+  explainToolAvailability: ExplainToolAvailability,
+): HealthCheck {
+  return {
+    id: SKILL_WORKSHOP_TOOL_POLICY_CHECK_ID,
+    kind: "plugin",
+    source: "skill-workshop",
+    description: "Autonomous Skill Workshop capture has a callable review tool.",
+    async detect(ctx) {
+      const pluginActive = resolveEffectiveEnableState({
+        id: "skill-workshop",
+        origin: "bundled",
+        rootConfig: ctx.cfg,
+        enabledByDefault: true,
+      }).enabled;
+      const workshopEnabled =
+        pluginActive && resolveSkillWorkshopConfig(ctx.cfg).autonomous.mode !== "off";
+      const listedAgentIds = listAgentIds(ctx.cfg);
+      const diagnostics = (
+        await Promise.all(
+          (listedAgentIds.length > 0 ? listedAgentIds : [undefined]).map((agentId) =>
+            detectSkillWorkshopToolPolicyDiagnostic({
+              explainToolAvailability,
+              config: ctx.cfg,
+              workshopEnabled,
+              ...(agentId ? { agentId } : {}),
+            }),
+          ),
+        )
+      ).filter((diagnostic) => diagnostic !== null);
+      return diagnostics.map<HealthFinding>(({ agentId, detail, fix, severity, source }) => {
+        const warning = severity === "warning";
+        return {
+          checkId: SKILL_WORKSHOP_TOOL_POLICY_CHECK_ID,
+          docsUrl: "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/skill-workshop",
+          severity,
+          message: detail,
+          path: source,
+          target: agentId,
+          category: warning ? "fix-now" : undefined,
+          requirement: warning
+            ? "Autonomous Skill Workshop review requires the skill_workshop tool."
+            : undefined,
+          fixHint: warning ? fix : undefined,
+        };
+      });
+    },
+  };
+}
+
+export function registerSkillWorkshopDoctorChecks(host: {
+  getHealthCheck: (id: string) => HealthCheck | undefined;
+  registerHealthCheck: (check: HealthCheck) => void;
+  explainToolAvailability: ExplainToolAvailability;
+}): void {
+  if (host.getHealthCheck(SKILL_WORKSHOP_TOOL_POLICY_CHECK_ID)) {
+    return;
+  }
+  host.registerHealthCheck(createSkillWorkshopToolPolicyCheck(host.explainToolAvailability));
+}

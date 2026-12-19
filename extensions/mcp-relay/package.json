@@ -1,0 +1,23 @@
+{
+  "name": "@aurotrone/mcp-relay",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone outbound MCP relay plugin",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "controlUi": "./src/control-ui.ts",
+    "assetScripts": {
+      "build": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/mcp-relay",
+      "copy": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/mcp-relay --copy",
+      "buildOutputs": [
+        "dist/aurotrone.plugin.json"
+      ]
+    }
+  }
+}

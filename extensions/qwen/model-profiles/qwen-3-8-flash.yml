@@ -1,0 +1,20 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: qwen-3-8-flash
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/66e662ad98ff1e6b6c2eb1406497b81f94cca7b0/extensions/qwen/index.ts
+      revision: 66e662ad98ff1e6b6c2eb1406497b81f94cca7b0
+extends: aurotrone/base
+appliesTo:
+  providers: [qwen]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: xhigh

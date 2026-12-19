@@ -1,0 +1,21 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: anthropic-mythos-5
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/a9f338d98a718195a1fe7144f8eeae4dfac5e3a5/src/plugins/provider-claude-thinking.ts#L51-L53
+      revision: a9f338d98a718195a1fe7144f8eeae4dfac5e3a5
+extends: aurotrone/base
+appliesTo:
+  providers: [anthropic]
+  classes: [aurotrone:anthropic-mythos-5]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: high

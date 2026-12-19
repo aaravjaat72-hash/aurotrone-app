@@ -1,0 +1,35 @@
+{
+  "name": "@aurotrone/vercel-ai-gateway-provider",
+  "version": "2026.12.15",
+  "description": "Aurotrone Vercel AI Gateway provider plugin",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/vercel-ai-gateway-provider",
+      "npmSpec": "@aurotrone/vercel-ai-gateway-provider",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.6.9"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  }
+}

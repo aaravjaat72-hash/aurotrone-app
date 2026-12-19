@@ -1,0 +1,15 @@
+{
+  "name": "@aurotrone/admin-http-rpc",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone admin HTTP RPC endpoint",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

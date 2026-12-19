@@ -1,0 +1,50 @@
+import type { FastMode } from "@aurotrone/normalization-core/string-coerce";
+import type { MediaUnderstandingDecision } from "../../packages/media-understanding-common/src/types.js";
+import type {
+  ElevatedLevel,
+  ReasoningLevel,
+  ThinkLevel,
+  ThinkingCatalogEntry,
+  VerboseLevel,
+} from "../auto-reply/thinking.js";
+import type { SessionEntry, SessionScope } from "../config/sessions.js";
+import type { AurotroneConfig } from "../config/types.aurotrone.js";
+import type { PreparedTtsPreferences } from "../tts/tts-preferences.js";
+
+export type BuildStatusTextParams = {
+  cfg: AurotroneConfig;
+  preparedTtsPreferences?: PreparedTtsPreferences;
+  agentId?: string;
+  sessionEntry?: SessionEntry;
+  sessionKey: string;
+  parentSessionKey?: string;
+  sessionScope?: SessionScope;
+  storePath?: string;
+  statusChannel: string;
+  statusAccountId?: string;
+  workspaceDir?: string;
+  provider: string;
+  model: string;
+  contextTokens?: number;
+  thinkingCatalog?: ThinkingCatalogEntry[];
+  resolvedThinkLevel?: ThinkLevel;
+  thinkingExplicit?: boolean;
+  resolvedFastMode?: FastMode;
+  resolvedHarness?: string;
+  resolvedVerboseLevel: VerboseLevel;
+  resolvedReasoningLevel: ReasoningLevel;
+  resolvedElevatedLevel?: ElevatedLevel;
+  resolveDefaultThinkingLevel: (selection?: {
+    provider: string;
+    model: string;
+    agentRuntime?: string | null;
+  }) => Promise<ThinkLevel | undefined>;
+  isGroup: boolean;
+  defaultGroupActivation: () => "always" | "mention";
+  mediaDecisions?: MediaUnderstandingDecision[];
+  pluginHealthLineOverride?: string;
+  primaryModelLabelOverride?: string;
+  modelAuthOverride?: string;
+  activeModelAuthOverride?: string;
+  includeTranscriptUsage?: boolean;
+};

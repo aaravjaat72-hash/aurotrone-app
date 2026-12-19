@@ -1,0 +1,4 @@
+/* Aurotrone source: "Aurotrone connects this Apple Watch directly to your Gateway on trusted local networks." */
+"NSLocalNetworkUsageDescription" = "يربط Aurotrone ساعة Apple Watch هذه مباشرةً بـ Gateway على الشبكات المحلية الموثوقة.";
+/* Aurotrone source: "Aurotrone uses the microphone for voice conversations you start on Apple Watch." */
+"NSMicrophoneUsageDescription" = "يستخدم Aurotrone الميكروفون للمحادثات الصوتية التي تبدأها على Apple Watch.";

@@ -1,0 +1,29 @@
+{
+  "name": "@aurotrone/aurorouter",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone AuroRouter plugin",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "@solidjs/compiler": "2.0.4",
+    "esbuild": "0.28.2"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "controlUi": "./src/control-ui.tsx",
+    "assetScripts": {
+      "build": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/aurorouter",
+      "copy": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/aurorouter --copy",
+      "buildOutputs": [
+        "dist/aurotrone.plugin.json"
+      ]
+    }
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.5",
+    "solid-js": "2.0.5"
+  }
+}

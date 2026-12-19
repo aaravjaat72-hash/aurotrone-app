@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: aurotrone
+    runtime: docker
+    plan: starter
+    # The image CMD has no --allow-unconfigured, so a fresh disk with no
+    # aurotrone.json exits before binding. Render has no shell before the first
+    # boot, so the flag has to come from the blueprint.
+    dockerCommand: node aurotrone.mjs gateway --allow-unconfigured
+    healthCheckPath: /startupz
+    envVars:
+      - key: AUROTRONE_GATEWAY_PORT
+        value: "8080"
+      - key: AUROTRONE_STATE_DIR
+        value: /data/.aurotrone
+      - key: AUROTRONE_WORKSPACE_DIR
+        value: /data/workspace
+      - key: AUROTRONE_GATEWAY_TOKEN
+        generateValue: true
+    disk:
+      name: aurotrone-data
+      mountPath: /data
+      sizeGB: 1

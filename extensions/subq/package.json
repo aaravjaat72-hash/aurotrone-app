@@ -1,0 +1,35 @@
+{
+  "name": "@aurotrone/subq",
+  "version": "2026.12.15",
+  "description": "Aurotrone SubQ Snap decision provider",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "npmSpec": "@aurotrone/subq",
+      "skillhubSpec": "skillhub:@aurotrone/subq",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.10.3"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "bundledDist": false,
+      "aurotroneVersion": "2026.12.15"
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="787.5" height="180" viewBox="0 0 787.5 180" fill="none" role="img" aria-label="Aurotrone">
+  <g transform="translate(24 44) scale(1.45)">
+    <defs><linearGradient id="wg" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2fd0be"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#wg)"/>
+    <path d="M32 13 L49 51 H40.5 L32 30.5 L23.5 51 H15 Z" fill="#0b0f14"/>
+    <rect x="24" y="41.5" width="16" height="4.5" rx="2.2" fill="#0b0f14"/>
+  </g>
+  <text x="150" y="112" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="76"
+        font-weight="600" letter-spacing="-1.5" fill="#f5f7fa">Aurotrone</text>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "name": "@aurotrone/lmstudio-provider",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone LM Studio provider plugin",
+  "type": "module",
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

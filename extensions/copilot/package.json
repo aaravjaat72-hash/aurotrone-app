@@ -1,0 +1,39 @@
+{
+  "name": "@aurotrone/copilot",
+  "version": "2026.12.15",
+  "description": "Aurotrone GitHub Copilot agent runtime plugin (registers a `github-copilot` AgentHarness backed by @microsoft/copilot-sdk over JSON-RPC to the GitHub Copilot CLI)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.10"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/copilot",
+      "npmSpec": "@aurotrone/copilot",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.5.28"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false
+    },
+    "release": {
+      "bundleRuntimeDependencies": false,
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

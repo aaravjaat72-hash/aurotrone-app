@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aurotrone Debugging"
+  short_description: "Debug model, tool, stream, and live behavior"
+  default_prompt: "Use $aurotrone-debugging to identify the right Aurotrone debug boundary, turn on targeted logs, and choose the narrowest local or Taskbox proof."

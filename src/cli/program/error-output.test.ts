@@ -1,0 +1,287 @@
+import { CommanderError, InvalidArgumentError, type Command } from "commander";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isConfigMachineOutput } from "../config-output-mode.js";
+import { createCronOutputCommand, isCronMachineOutput } from "../cron-cli/output-mode.js";
+import { isDevicesMachineOutput } from "../devices-output-mode.js";
+import { ExpectedCliError } from "../expected-cli-error.js";
+import { formatCliJsonFailure } from "../failure-output.js";
+import {
+  isJsonOutputModeActive,
+  withConsoleLogsRoutedToStderrForJson,
+} from "../json-output-mode.js";
+import { isNodesMachineOutput } from "../nodes-cli/output-mode.js";
+import { isProxyMachineOutput } from "../proxy-output-mode.js";
+import { isSkillsMachineOutput } from "../skills-output-mode.js";
+import { isSystemMachineOutput } from "../system-output-mode.js";
+import {
+  getCommanderErrorCommandNames,
+  getCommanderErrorCommandPath,
+} from "./commander-parse-facts.js";
+import {
+  createCliParseError,
+  createCliUnknownCommandError,
+  formatCliParseErrorOutput,
+} from "./error-output.js";
+import { setCommandJsonMode } from "./json-mode.js";
+import { AurotroneCommand } from "./aurotrone-command.js";
+import { registerCommandGroups } from "./register-command-groups.js";
+
+let originalArgv: string[];
+beforeEach(() => {
+  originalArgv = process.argv;
+});
+afterEach(() => {
+  process.argv = originalArgv;
+  vi.unstubAllEnvs();
+});
+
+function makeProgram(args: readonly string[], positional = false) {
+  process.argv = ["node", "aurotrone", ...args];
+  const program = new AurotroneCommand()
+    .name("aurotrone")
+    .enablePositionalOptions(positional)
+    .exitOverride();
+  program.configureOutput({ writeErr: () => {} });
+  return program;
+}
+
+async function expectParseFailure(
+  program: Command,
+  message: string | false,
+  machineOutput?: boolean,
+) {
+  return withConsoleLogsRoutedToStderrForJson(
+    process.argv,
+    async () => {
+      const error = await program.parseAsync(process.argv).catch((cause: unknown) => cause);
+      expect(isJsonOutputModeActive(process.argv)).toBe(message !== false);
+      if (message === false) {
+        expect(error).toBeInstanceOf(CommanderError);
+        expect(error).not.toBeInstanceOf(ExpectedCliError);
+      } else {
+        expect(error).toBeInstanceOf(ExpectedCliError);
+        expect(formatCliJsonFailure(error)).toEqual({
+          ok: false,
+          error: { type: "cli_error", message: expect.stringContaining(message) },
+        });
+      }
+    },
+    { machineOutput, restoreChanges: true },
+  );
+}
+
+async function parseLazyGroupError(
+  argv: string[],
+  subcommands = ["list", "cleanup"],
+): Promise<{ error: CommanderError; output: string; stdout: string }> {
+  process.argv = ["node", "aurotrone", ...argv];
+  let output = "";
+  let stdout = "";
+  const program = new AurotroneCommand().name("aurotrone").exitOverride();
+  program.configureOutput({
+    writeOut: (value) => {
+      stdout += value;
+    },
+    writeErr: (value) => {
+      output += value;
+    },
+    outputError: (value, write) => {
+      write(
+        formatCliParseErrorOutput(value, {
+          argv: process.argv,
+          commandPath: getCommanderErrorCommandPath(program),
+          commandNames: getCommanderErrorCommandNames(program),
+        }),
+      );
+    },
+  });
+  registerCommandGroups(
+    program,
+    [
+      {
+        placeholders: [{ name: "sessions", description: "sessions commands" }],
+        register: () => {
+          const group = program.command("sessions").action(() => {});
+          for (const name of subcommands) {
+            group.command(name).action(() => {});
+          }
+        },
+      },
+    ],
+    { eager: false, primary: null, registerPrimaryOnly: false },
+  );
+
+  const error = await program.parseAsync(process.argv).catch((cause: unknown) => cause);
+  expect(error).toBeInstanceOf(CommanderError);
+  return { error: error as CommanderError, output, stdout };
+}
+
+describe("formatCliParseErrorOutput", () => {
+  it.each([
+    ["cron scratch", "<id>", 'Missing required argument "id".', isCronMachineOutput],
+    ["skills verify", "<ref>", 'Missing required argument "ref".', isSkillsMachineOutput],
+    ["skills -- verify", "<ref>", 'Missing required argument "ref".', isSkillsMachineOutput],
+    ["config -- get", "<path>", 'Missing required argument "path".', isConfigMachineOutput],
+    [
+      "nodes approve",
+      "<requestId>",
+      'Missing required argument "requestId".',
+      isNodesMachineOutput,
+    ],
+    [
+      "devices rotate",
+      "--device <id>",
+      'Missing required option "--device <id>".',
+      isDevicesMachineOutput,
+    ],
+    ["proxy blob", "<blobId>", 'Missing required argument "blobId".', isProxyMachineOutput],
+    [
+      "system heartbeat last --unknown",
+      "",
+      'Aurotrone does not recognize option "--unknown".',
+      isSystemMachineOutput,
+    ],
+  ] as const)(
+    "keeps %s parse failures machine-readable by default",
+    async (args, required, message, machineOutput) => {
+      const program = makeProgram(args.split(" "), true).option("--profile <name>");
+      const [name, ...children] = args.split(" ").filter((arg) => !arg.startsWith("--"));
+      const root = program.command(name!);
+      setCommandJsonMode(root, "output", ({ argv, command }) => machineOutput(argv, command));
+      let command = root;
+      for (const child of children) {
+        command =
+          name === "cron"
+            ? createCronOutputCommand(command, "scratch")
+            : command.command(child).option("--json");
+      }
+      if (required.startsWith("--")) {
+        command.requiredOption(required);
+      } else if (required) {
+        command.argument(required);
+      }
+      command.action(() => {});
+      await expectParseFailure(program, message, machineOutput(process.argv));
+    },
+  );
+
+  it("keeps a consumed JSON spelling machine-readable when the command owns JSON by default", async () => {
+    const program = makeProgram(["cron", "status", "--limit", "--json"]);
+    const cron = program.command("cron");
+    setCommandJsonMode(cron, "output", ({ argv }) => isCronMachineOutput(argv));
+    createCronOutputCommand(cron, "status")
+      .option("--limit <value>", "Result limit", () => {
+        throw new InvalidArgumentError("--limit must be a positive integer.");
+      })
+      .action(() => {});
+
+    await expectParseFailure(program, "--limit must be a positive integer.", true);
+  });
+
+  it.each(["config set gateway.port --json", "skills verify --card"])(
+    "keeps %s parse failures on the human error path",
+    async (args) => {
+      const [name, child] = args.split(" ");
+      const program = makeProgram(args.split(" "));
+      const root = program.command(name!);
+      if (name === "skills") {
+        setCommandJsonMode(root, "output", ({ argv }) => isSkillsMachineOutput(argv));
+      }
+      const command = root.command(child!).argument("<id>").option("--json");
+      if (name === "config") {
+        command.argument("<value>");
+        setCommandJsonMode(command, "parse-only", () => true);
+      } else if (name === "skills") {
+        command.option("--card");
+      }
+      command.action(() => {});
+
+      await expectParseFailure(program, false);
+    },
+  );
+
+  it("uses the same structured root diagnostic as the human renderer", () => {
+    const error = createCliUnknownCommandError("pairng", {
+      argv: ["node", "aurotrone", "pairng", "--json"],
+    });
+
+    expect(error).toMatchObject({
+      message: 'Aurotrone does not know the command "pairng".',
+      humanOutput:
+        'Aurotrone does not know the command "pairng".\nDid you mean this?\n  aurotrone pairing\n  aurotrone pair\nTry: aurotrone --help\nPlugin command? aurotrone plugins list\nDocs: https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/cli\n',
+    });
+  });
+
+  it("strips Commander framing from structured nested diagnostics", () => {
+    const error = createCliParseError("error: unknown command 'lst'", {
+      argv: ["node", "aurotrone", "sessions", "lst", "--json"],
+      commandPath: ["sessions"],
+      commandNames: ["list"],
+    });
+
+    expect(error.message).toBe('Aurotrone sessions has no command "lst".');
+    expect(error.humanOutput).toContain("Did you mean this?\n  aurotrone sessions list\n");
+  });
+
+  it.each([
+    [
+      "unknown command 'list'",
+      "webhooks list",
+      ["webhooks"],
+      'Aurotrone webhooks has no command "list".\nTry: aurotrone webhooks --help\nDocs: https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/cli\n',
+    ],
+    [
+      "unknown option '--wat'",
+      "channels status --wat",
+      undefined,
+      'Aurotrone does not recognize option "--wat".\nTry: aurotrone channels status --help\n',
+    ],
+  ] as const)("renders %s within the active command tree", (raw, args, commandPath, expected) => {
+    expect(
+      formatCliParseErrorOutput(`error: ${raw}\n`, {
+        argv: ["node", "aurotrone", ...args.split(" ")],
+        commandPath: commandPath ? [...commandPath] : undefined,
+      }),
+    ).toBe(expected);
+  });
+
+  it.each([false, true])("reports an unmatched lazy subcommand with help=%s", async (help) => {
+    const { error, output, stdout } = await parseLazyGroupError([
+      "sessions",
+      "lst",
+      ...(help ? ["--help"] : []),
+    ]);
+
+    expect(error).toMatchObject({ code: "commander.unknownCommand", exitCode: 1 });
+    expect(stdout).toBe("");
+    expect(output).toBe(
+      'Aurotrone sessions has no command "lst".\nDid you mean this?\n  aurotrone sessions list\nTry: aurotrone sessions --help\nDocs: https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/cli\n',
+    );
+  });
+
+  it("keeps excess arguments on a matched lazy subcommand", async () => {
+    const { error, output } = await parseLazyGroupError(
+      ["sessions", "list", "extra1", "extra2"],
+      ["list"],
+    );
+
+    expect(error.code).toBe("commander.excessArguments");
+    expect(output).toBe(
+      "Too many arguments for this command.\nTry: aurotrone sessions list --help\n",
+    );
+  });
+
+  it.each([
+    ["upgrade", undefined, "aurotrone update"],
+    ["doctr", "work", "aurotrone --profile work doctor"],
+  ])("suggests commands for %s with profile=%s", (input, profile, command) => {
+    if (profile) {
+      vi.stubEnv("AUROTRONE_PROFILE", profile);
+    }
+    expect(
+      formatCliParseErrorOutput(`error: unknown command '${input}'\n`, {
+        argv: ["node", "aurotrone", input],
+      }),
+    ).toContain(`Did you mean this?\n  ${command}\n`);
+  });
+});

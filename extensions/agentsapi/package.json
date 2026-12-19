@@ -1,0 +1,28 @@
+{
+  "name": "@aurotrone/agentsapi",
+  "version": "2026.12.15",
+  "description": "Aurotrone OpenAI Agents API harness with hosted or self-hosted sessions.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "openai": "7.68.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15"
+    }
+  }
+}

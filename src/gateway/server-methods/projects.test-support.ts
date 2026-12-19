@@ -1,0 +1,114 @@
+import { execFile } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { vi } from "vitest";
+import { managedWorktrees } from "../../agents/worktrees/service.js";
+import type { AurotroneConfig } from "../../config/types.aurotrone.js";
+import { trackAsyncWork } from "../../shared/async-work-scope.js";
+import {
+  withAurotroneTestState,
+  type AurotroneTestState,
+} from "../../test-utils/aurotrone-test-state.js";
+import { withRestoredMocks } from "../../test-utils/vitest-spies.js";
+import { retainSessionListForegroundWork } from "../session-projection-work.js";
+import { bindSessionRowProjection } from "../session-row-projection-access.js";
+import {
+  createSessionRowProjection,
+  type SessionRowProjection,
+} from "../session-row-projection.js";
+import { projectsHandlers as registeredProjectsHandlers } from "./projects.js";
+
+export const execFileAsync = promisify(execFile);
+export const listRegistryRecords = vi.fn(async () => []);
+export const resolveRepositoryIdentity = vi.fn(async (checkoutPath: string) => ({
+  checkoutRoot: checkoutPath,
+  repoRoot: checkoutPath,
+  originUrl: "",
+  fingerprint: checkoutPath,
+}));
+export const projectsHandlers: typeof registeredProjectsHandlers = {
+  ...registeredProjectsHandlers,
+  // mock-isolation: Only fixture listings replace discovery; registered handlers stay native.
+  "projects.list": async (options) => {
+    const registry = vi
+      .spyOn(managedWorktrees, "listRegistryRecords")
+      .mockImplementation(listRegistryRecords);
+    const identities = vi
+      .spyOn(managedWorktrees, "resolveRepositoryIdentities")
+      .mockImplementation((roots) => Promise.all(roots.map(resolveRepositoryIdentity)));
+    return await withRestoredMocks([registry, identities], () =>
+      registeredProjectsHandlers["projects.list"]!(options),
+    );
+  },
+};
+
+export async function initializeRepository(
+  root: string,
+  name = "registered",
+  originUrl = "https://github.com/aaravjaat72-hash/aurotrone-app.git",
+): Promise<string> {
+  const repo = path.join(root, name);
+  await fs.mkdir(repo, { recursive: true });
+  await execFileAsync("git", ["init", "-b", "main", repo]);
+  await execFileAsync("git", ["-C", repo, "config", "user.name", "Aurotrone Tests"]);
+  await execFileAsync("git", ["-C", repo, "config", "user.email", "tests@aurotrone.invalid"]);
+  await execFileAsync("git", ["-C", repo, "remote", "add", "origin", originUrl]);
+  await fs.writeFile(path.join(repo, "README.md"), "registered\n");
+  await execFileAsync("git", ["-C", repo, "add", "README.md"]);
+  await execFileAsync("git", ["-C", repo, "commit", "-m", "initial"]);
+  return await fs.realpath(repo);
+}
+
+export async function invokeProjectMethod(
+  method: keyof typeof projectsHandlers,
+  params: Record<string, unknown>,
+  cfg = {},
+  scopes: string[] = ["operator.write"],
+  profileId?: string,
+  handlers = projectsHandlers,
+  projection?: SessionRowProjection,
+  getConfig: () => AurotroneConfig = () => cfg as AurotroneConfig,
+  lifetime: { signal?: AbortSignal; hasCurrentClientAuthority?: () => boolean } = {},
+) {
+  const capture: {
+    result: {
+      ok: boolean;
+      payload?: unknown;
+      error?: { code?: string; message?: string };
+    } | null;
+  } = { result: null };
+  const releaseForegroundWork = retainSessionListForegroundWork();
+  let ownedProjection: SessionRowProjection | undefined;
+  try {
+    ownedProjection =
+      !projection && method === "projects.list" && (profileId || params.includeObserved)
+        ? await createSessionRowProjection({ cfg, modelCatalog: [] })
+        : undefined;
+    await handlers[method]!({
+      ...lifetime,
+      req: {} as never,
+      params,
+      respond: (ok, payload, error) => {
+        capture.result = { ok, payload, error };
+      },
+      context: bindSessionRowProjection(
+        { getRuntimeConfig: getConfig, trackExecution: trackAsyncWork },
+        () => projection ?? ownedProjection,
+      ) as never,
+      client: {
+        connect: { scopes },
+        ...(profileId ? { authenticatedUserProfile: { profileId } } : {}),
+      } as never,
+      isWebchatConnect: () => false,
+    });
+    return capture.result;
+  } finally {
+    ownedProjection?.dispose();
+    releaseForegroundWork();
+  }
+}
+
+export function withProjectState(run: (state: AurotroneTestState) => Promise<void>) {
+  return withAurotroneTestState({ layout: "state-only", prefix: "projects-rpc-" }, run);
+}

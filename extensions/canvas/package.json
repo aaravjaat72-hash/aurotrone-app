@@ -1,0 +1,18 @@
+{
+  "name": "@aurotrone/canvas-plugin",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone Canvas plugin",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "dependencies": {
+    "typebox": "1.4.5"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

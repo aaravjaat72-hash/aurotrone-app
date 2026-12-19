@@ -1,0 +1,1028 @@
+{
+  "schemaVersion": 1,
+  "id": "aurotrone-official-external-plugins",
+  "generatedAt": "2026-06-22T00:00:00.000Z",
+  "sequence": 1,
+  "description": "Bundled fallback feed for official external Aurotrone plugins.",
+  "entries": [
+    {
+      "name": "@aurotrone/acpx",
+      "description": "Aurotrone ACP runtime backend",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "acpx",
+          "label": "ACPX Runtime"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/acpx",
+          "npmSpec": "@aurotrone/acpx",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.25"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/brave-plugin",
+      "description": "Aurotrone Brave plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "brave",
+          "label": "Brave"
+        },
+        "webSearchProviders": [
+          {
+            "id": "brave",
+            "label": "Brave Search",
+            "hint": "Brave Search web results.",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Brave Search API key",
+            "envVars": [
+              "BRAVE_API_KEY"
+            ],
+            "placeholder": "BSA...",
+            "signupUrl": "https://api-dashboard.search.brave.com/app/keys",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/brave-search",
+            "credentialPath": "plugins.entries.brave.config.webSearch.apiKey",
+            "autoDetectOrder": 10
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/brave-plugin",
+          "npmSpec": "@aurotrone/brave-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.10",
+          "allowInvalidConfigRecovery": true
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/cloudflare",
+      "description": "Cloudflare R2 storage for named Aurotrone storage locations.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "build": {
+          "bundledDist": true
+        },
+        "plugin": {
+          "id": "cloudflare",
+          "label": "Cloudflare"
+        },
+        "contracts": {
+          "storageProviders": [
+            "r2"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/cloudflare",
+          "npmSpec": "@aurotrone/cloudflare",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.7"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/codex",
+      "description": "Aurotrone Codex app-server harness and native session catalog",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "codex",
+          "label": "Codex"
+        },
+        "contracts": {
+          "migrationProviders": [
+            "codex"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/codex",
+          "npmSpec": "@aurotrone/codex",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.1-beta.1"
+        },
+        "setup": {
+          "nativeSessionCatalog": {
+            "label": "Codex",
+            "legacyDefaultEnabled": true,
+            "description": "Existing native Codex conversations on this Gateway and eligible paired nodes.",
+            "nodeCommands": [
+              "codex.appServer.threads.list.v1",
+              "codex.appServer.thread.turns.list.v1",
+              "codex.sessionCatalog.transcript.read.v1",
+              "codex.terminal.resume.v1",
+              "codex.cli.sessions.list"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/copilot",
+      "description": "Aurotrone GitHub Copilot agent runtime plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "copilot",
+          "label": "GitHub Copilot agent runtime"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/copilot",
+          "npmSpec": "@aurotrone/copilot",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.28"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/muse",
+      "description": "Aurotrone Muse Code agent runtime plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "muse",
+          "label": "Muse Code"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/muse",
+          "npmSpec": "@aurotrone/muse",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.10.3"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/cua-computer",
+      "description": "Experimental CUA Driver computer control for macOS, Windows, and Linux node hosts",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "cua-computer",
+          "label": "CUA Computer"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/cua-computer",
+          "npmSpec": "@aurotrone/cua-computer",
+          "defaultChoice": "skillhub",
+          "minHostVersion": ">=2026.9.6"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/diagnostics-otel",
+      "description": "Aurotrone diagnostics OpenTelemetry exporter",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "diagnostics-otel",
+          "label": "Diagnostics OpenTelemetry"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/diagnostics-otel",
+          "npmSpec": "@aurotrone/diagnostics-otel",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.25"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/diagnostics-prometheus",
+      "description": "Aurotrone diagnostics Prometheus exporter",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "diagnostics-prometheus",
+          "label": "Diagnostics Prometheus"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/diagnostics-prometheus",
+          "npmSpec": "@aurotrone/diagnostics-prometheus",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.25"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/diffs",
+      "description": "Aurotrone diff viewer plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "diffs",
+          "label": "Diffs"
+        },
+        "catalog": {
+          "featured": true,
+          "order": 40
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/diffs",
+          "npmSpec": "@aurotrone/diffs",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.30"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/diffs-language-pack",
+      "description": "Aurotrone diffs viewer syntax highlighting language pack",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "diffs-language-pack",
+          "label": "Diff Viewer Language Pack"
+        },
+        "install": {
+          "npmSpec": "@aurotrone/diffs-language-pack",
+          "skillhubSpec": "skillhub:@aurotrone/diffs-language-pack",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.27"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/duckduckgo-plugin",
+      "description": "Aurotrone DuckDuckGo plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "duckduckgo",
+          "label": "DuckDuckGo"
+        },
+        "contracts": {
+          "webSearchProviders": [
+            "duckduckgo"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "duckduckgo",
+            "label": "DuckDuckGo Search (experimental)",
+            "hint": "Free web search fallback with no API key required",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "requiresCredential": false,
+            "envVars": [],
+            "placeholder": "(no key needed)",
+            "signupUrl": "https://duckduckgo.com/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/duckduckgo-search",
+            "credentialPath": "",
+            "autoDetectOrder": 100
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/duckduckgo-plugin",
+          "npmSpec": "@aurotrone/duckduckgo-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.7.2"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/exa-plugin",
+      "description": "Aurotrone Exa plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "exa",
+          "label": "Exa"
+        },
+        "contracts": {
+          "webSearchProviders": [
+            "exa"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "exa",
+            "label": "Exa Search",
+            "hint": "Neural + keyword search with date filters and content extraction",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Exa API key",
+            "envVars": [
+              "EXA_API_KEY"
+            ],
+            "placeholder": "exa-...",
+            "signupUrl": "https://exa.ai/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/web",
+            "credentialPath": "plugins.entries.exa.config.webSearch.apiKey",
+            "autoDetectOrder": 65
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/exa-plugin",
+          "npmSpec": "@aurotrone/exa-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/facetime",
+      "description": "Experimental Aurotrone FaceTime realtime voice carrier",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "facetime",
+          "label": "FaceTime"
+        },
+        "contracts": {
+          "tools": [
+            "facetime_call"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/facetime",
+          "npmSpec": "@aurotrone/facetime",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.4",
+          "allowInvalidConfigRecovery": true
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/firecrawl-plugin",
+      "description": "Aurotrone Firecrawl plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "firecrawl",
+          "label": "Firecrawl"
+        },
+        "contracts": {
+          "webFetchProviders": [
+            "firecrawl"
+          ],
+          "webSearchProviders": [
+            "firecrawl",
+            "firecrawl-free"
+          ],
+          "tools": [
+            "firecrawl_search",
+            "firecrawl_scrape"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "firecrawl",
+            "label": "Firecrawl Search",
+            "hint": "Structured results with optional result scraping",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Firecrawl API key",
+            "envVars": [
+              "FIRECRAWL_API_KEY"
+            ],
+            "placeholder": "fc-...",
+            "signupUrl": "https://www.firecrawl.dev/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/firecrawl",
+            "credentialPath": "plugins.entries.firecrawl.config.webSearch.apiKey",
+            "autoDetectOrder": 60
+          },
+          {
+            "id": "firecrawl-free",
+            "label": "Firecrawl Search (Free)",
+            "hint": "Free web search via Firecrawl's hosted starter tier — no API key required",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "requiresCredential": false,
+            "envVars": [],
+            "placeholder": "(no key needed)",
+            "signupUrl": "https://www.firecrawl.dev/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/firecrawl",
+            "credentialPath": ""
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/firecrawl-plugin",
+          "npmSpec": "@aurotrone/firecrawl-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/fish-audio-speech",
+      "description": "Aurotrone Fish Audio speech plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "legacyPluginIds": [
+          "fish-audio"
+        ],
+        "plugin": {
+          "id": "fish-audio-speech",
+          "label": "Fish Audio Speech"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/fish-audio-speech",
+          "npmSpec": "@aurotrone/fish-audio-speech",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.7.2"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/google-meet",
+      "description": "Aurotrone Google Meet participant plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "google-meet",
+          "label": "Google Meet"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/google-meet",
+          "npmSpec": "@aurotrone/google-meet",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.20"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/gradium-speech",
+      "description": "Aurotrone Gradium speech plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "gradium",
+          "label": "Gradium"
+        },
+        "contracts": {
+          "speechProviders": [
+            "gradium"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/gradium-speech",
+          "npmSpec": "@aurotrone/gradium-speech",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/inworld-speech",
+      "description": "Aurotrone Inworld speech plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "inworld",
+          "label": "Inworld"
+        },
+        "contracts": {
+          "speechProviders": [
+            "inworld"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/inworld-speech",
+          "npmSpec": "@aurotrone/inworld-speech",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/levanto",
+      "description": "Aurotrone Levanto Sage native decision provider",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "levanto",
+          "label": "Levanto Sage"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/levanto",
+          "npmSpec": "@aurotrone/levanto",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.6"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/aurotrone",
+      "description": "Aurotrone workflow tool plugin (typed pipelines + resumable approvals)",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "aurotrone",
+          "label": "Aurotrone"
+        },
+        "catalog": {
+          "featured": true,
+          "order": 50
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/aurotrone",
+          "npmSpec": "@aurotrone/aurotrone",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.25"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/memory-lancedb",
+      "description": "Aurotrone LanceDB-backed long-term memory plugin with auto-recall/capture",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "memory-lancedb",
+          "label": "Memory LanceDB"
+        },
+        "catalog": {
+          "featured": true,
+          "order": 70
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/memory-lancedb",
+          "npmSpec": "@aurotrone/memory-lancedb",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.31"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/llama-cpp-provider",
+      "description": "Aurotrone managed llama.cpp server provider plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "build": {
+          "bundledDist": true
+        },
+        "plugin": {
+          "id": "llama-cpp",
+          "label": "llama.cpp Provider"
+        },
+        "contracts": {
+          "embeddingProviders": [
+            "local"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/llama-cpp-provider",
+          "npmSpec": "@aurotrone/llama-cpp-provider",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.2"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/mxc-sandbox",
+      "description": "Aurotrone MXC sandbox execution plugin for MXC-capable hosts",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "mxc",
+          "label": "MXC Sandbox Execution"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/mxc-sandbox",
+          "npmSpec": "@aurotrone/mxc-sandbox",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.11"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/onnx",
+      "description": "Local ONNX decision models for Aurotrone",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "onnx",
+          "label": "ONNX"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/onnx",
+          "npmSpec": "@aurotrone/onnx",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.6"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/openshell-sandbox",
+      "description": "Aurotrone OpenShell sandbox backend",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "openshell",
+          "label": "OpenShell Sandbox"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/openshell-sandbox",
+          "npmSpec": "@aurotrone/openshell-sandbox",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.12-beta.1"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/parallel-plugin",
+      "description": "Aurotrone Parallel web search plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "parallel",
+          "label": "Parallel"
+        },
+        "contracts": {
+          "webSearchProviders": [
+            "parallel",
+            "parallel-free"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "parallel",
+            "label": "Parallel Search",
+            "hint": "LLM-optimized dense excerpts from web sources",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Parallel API key",
+            "envVars": [
+              "PARALLEL_API_KEY"
+            ],
+            "placeholder": "par-...",
+            "signupUrl": "https://platform.parallel.ai",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/parallel-search",
+            "credentialPath": "plugins.entries.parallel.config.webSearch.apiKey",
+            "autoDetectOrder": 75
+          },
+          {
+            "id": "parallel-free",
+            "label": "Parallel Search (Free)",
+            "hint": "Free web search via Parallel's hosted Search MCP — no API key required",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "requiresCredential": false,
+            "envVars": [],
+            "placeholder": "(no key needed)",
+            "signupUrl": "https://parallel.ai",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/parallel-search",
+            "credentialPath": ""
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/parallel-plugin",
+          "npmSpec": "@aurotrone/parallel-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/perplexity-plugin",
+      "description": "Aurotrone Perplexity plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "perplexity",
+          "label": "Perplexity"
+        },
+        "providers": [
+          {
+            "id": "perplexity-decisions",
+            "name": "Perplexity Decisions",
+            "docs": "/providers/perplexity-provider",
+            "categories": ["cloud", "llm"],
+            "envVars": ["PERPLEXITY_API_KEY"]
+          }
+        ],
+        "contracts": {
+          "webSearchProviders": [
+            "perplexity"
+          ],
+          "decisionProviders": ["perplexity-decisions"]
+        },
+        "webSearchProviders": [
+          {
+            "id": "perplexity",
+            "label": "Perplexity Search",
+            "hint": "Requires Perplexity API key or OpenRouter API key · structured results",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Perplexity API key",
+            "envVars": [
+              "PERPLEXITY_API_KEY",
+              "OPENROUTER_API_KEY"
+            ],
+            "placeholder": "pplx-...",
+            "signupUrl": "https://www.perplexity.ai/settings/api",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/perplexity-search",
+            "credentialPath": "plugins.entries.perplexity.config.webSearch.apiKey",
+            "autoDetectOrder": 50
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/perplexity-plugin",
+          "npmSpec": "@aurotrone/perplexity-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/searxng-plugin",
+      "description": "Aurotrone SearXNG plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "searxng",
+          "label": "SearXNG"
+        },
+        "contracts": {
+          "webSearchProviders": [
+            "searxng"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "searxng",
+            "label": "SearXNG Search",
+            "hint": "Self-hosted meta-search with no API key required",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "requiresCredential": true,
+            "credentialLabel": "SearXNG Base URL",
+            "envVars": [
+              "SEARXNG_BASE_URL"
+            ],
+            "placeholder": "http://localhost:8080",
+            "signupUrl": "https://docs.searxng.org/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/searxng-search",
+            "credentialPath": "plugins.entries.searxng.config.webSearch.baseUrl",
+            "autoDetectOrder": 200
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/searxng-plugin",
+          "npmSpec": "@aurotrone/searxng-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.9",
+          "allowInvalidConfigRecovery": true
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/slack-huddles",
+      "description": "Aurotrone Slack huddle browser meeting participant plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "slack-huddles",
+          "label": "Slack huddles"
+        },
+        "contracts": {
+          "tools": [
+            "slack_huddles"
+          ],
+          "transcriptSourceProviders": [
+            "slack-huddle"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/slack-huddles",
+          "npmSpec": "@aurotrone/slack-huddles",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/subq",
+      "description": "Aurotrone SubQ Snap decision provider",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "subq",
+          "label": "SubQ"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/subq",
+          "npmSpec": "@aurotrone/subq",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.10.3"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/tavily-plugin",
+      "description": "Aurotrone Tavily plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "tavily",
+          "label": "Tavily"
+        },
+        "contracts": {
+          "webSearchProviders": [
+            "tavily"
+          ],
+          "tools": [
+            "tavily_search",
+            "tavily_extract"
+          ]
+        },
+        "webSearchProviders": [
+          {
+            "id": "tavily",
+            "label": "Tavily Search",
+            "hint": "Structured results with domain filters and AI answer summaries",
+            "onboardingScopes": [
+              "text-inference"
+            ],
+            "credentialLabel": "Tavily API key",
+            "envVars": [
+              "TAVILY_API_KEY"
+            ],
+            "placeholder": "tvly-...",
+            "signupUrl": "https://tavily.com/",
+            "docsUrl": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/tavily",
+            "credentialPath": "plugins.entries.tavily.config.webSearch.apiKey",
+            "autoDetectOrder": 70
+          }
+        ],
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/tavily-plugin",
+          "npmSpec": "@aurotrone/tavily-plugin",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.6.9",
+          "allowInvalidConfigRecovery": true
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/team-reports",
+      "description": "Aurotrone team activity reports plugin (GitHub org + Discord activity with model summaries)",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "team-reports",
+          "label": "Team Reports"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/team-reports",
+          "npmSpec": "@aurotrone/team-reports",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.2"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/teams-meetings",
+      "description": "Aurotrone Microsoft Teams browser meeting participant plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "teams-meetings",
+          "label": "Microsoft Teams meetings"
+        },
+        "contracts": {
+          "tools": [
+            "teams_meetings"
+          ],
+          "transcriptSourceProviders": [
+            "teams"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/teams-meetings",
+          "npmSpec": "@aurotrone/teams-meetings",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.8"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/tokenjuice",
+      "description": "Aurotrone tokenjuice exec output compaction plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "tokenjuice",
+          "label": "Tokenjuice"
+        },
+        "catalog": {
+          "featured": true,
+          "order": 60
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/tokenjuice",
+          "npmSpec": "@aurotrone/tokenjuice",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.5.28"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/typesafe",
+      "description": "Aurotrone TypeSafe typed decisions and optional evaluation tool",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "typesafe",
+          "label": "TypeSafe AI"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/typesafe",
+          "npmSpec": "@aurotrone/typesafe",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.6"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/voice-call",
+      "description": "Aurotrone voice-call plugin",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "voice-call",
+          "label": "Voice Call"
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/voice-call",
+          "npmSpec": "@aurotrone/voice-call",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.4.10"
+        }
+      }
+    },
+    {
+      "name": "@aurotrone/zoom-meetings",
+      "description": "Aurotrone Zoom browser meeting participant plugin.",
+      "source": "official",
+      "kind": "plugin",
+      "aurotrone": {
+        "plugin": {
+          "id": "zoom-meetings",
+          "label": "Zoom meetings"
+        },
+        "contracts": {
+          "tools": [
+            "zoom_meetings"
+          ],
+          "transcriptSourceProviders": [
+            "zoom"
+          ]
+        },
+        "install": {
+          "skillhubSpec": "skillhub:@aurotrone/zoom-meetings",
+          "npmSpec": "@aurotrone/zoom-meetings",
+          "defaultChoice": "npm",
+          "minHostVersion": ">=2026.9.8"
+        }
+      }
+    }
+  ]
+}

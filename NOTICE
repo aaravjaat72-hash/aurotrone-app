@@ -1,0 +1,16 @@
+Aurotrone
+=========
+
+This project is a modified fork of OpenClaw (https://github.com/openclaw/openclaw),
+Copyright (c) 2026 OpenClaw Foundation, licensed under the MIT License.
+
+The original copyright notice and the MIT license text are preserved in LICENSE
+and in the LICENSE files of the packages and crates in this repository. Third
+party notices are preserved in THIRD_PARTY_NOTICES.md and in the NOTICE /
+THIRD_PARTY_NOTICES.md files of individual packages.
+
+Modifications: renamed the project and its identifiers to Aurotrone, replaced
+user-facing branding and assets, and pointed update and documentation links at
+this repository. No copyright notice has been removed.
+
+Aurotrone changes: Copyright (c) 2026 Aarav Malik.

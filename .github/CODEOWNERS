@@ -1,0 +1,37 @@
+# Hard security tier: an independent SecOps review is required for every author.
+# Enable required code-owner reviews and dismiss stale approvals in branch protection.
+# Last matching rule wins. Keep SecOps the sole owner of these paths: listing
+# another team on the same line would allow that team to satisfy the requirement.
+
+# Security policy and ownership determine who can approve protected changes.
+/.github/CODEOWNERS @aurotrone/aurotrone-secops
+/SECURITY.md @aurotrone/aurotrone-secops
+
+# CodeQL policy, queries, and execution; vulnerability update and workflow-audit policy.
+/.github/codeql/ @aurotrone/aurotrone-secops
+/.github/workflows/codeql*.yml @aurotrone/aurotrone-secops
+/.github/dependabot.yml @aurotrone/aurotrone-secops
+/.github/zizmor.yml @aurotrone/aurotrone-secops
+
+# Security-review classification, authorization, publication, and trusted API reads.
+/.github/workflows/security-review.yml @aurotrone/aurotrone-secops
+/scripts/github/dependency-guard.mjs @aurotrone/aurotrone-secops
+/scripts/github/dependency-manifests.mjs @aurotrone/aurotrone-secops
+/scripts/github/security-sensitive-guard.mjs @aurotrone/aurotrone-secops
+/scripts/github/security-review.mjs @aurotrone/aurotrone-secops
+/scripts/github/security-review-event.mjs @aurotrone/aurotrone-secops
+/.github/security-review-policy.yml @aurotrone/aurotrone-secops
+/.github/actions/setup-security-review/ @aurotrone/aurotrone-secops
+/scripts/github/security-review-policy.mjs @aurotrone/aurotrone-secops
+/scripts/github/guard-review.mjs @aurotrone/aurotrone-secops
+/scripts/github/guard-shared.mjs @aurotrone/aurotrone-secops
+/scripts/lib/bounded-response.mjs @aurotrone/aurotrone-secops
+/scripts/lib/pnpm-lockfile-documents.mjs @aurotrone/aurotrone-secops
+/scripts/lib/release-version.mjs @aurotrone/aurotrone-secops
+
+# Release workflow and its supporting release-path checks.
+/.github/workflows/aurotrone-npm-release.yml @aurotrone/release-managers-aurotrone
+/contributing/reference/RELEASING.md @aurotrone/release-managers-aurotrone
+/scripts/aurotrone-npm-publish.sh @aurotrone/release-managers-aurotrone
+/scripts/aurotrone-npm-release-check.ts @aurotrone/release-managers-aurotrone
+/scripts/release-check.ts @aurotrone/release-managers-aurotrone

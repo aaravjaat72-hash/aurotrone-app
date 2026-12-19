@@ -1,0 +1,61 @@
+import type { TaskboxOperatingSystem } from "./taskbox-worker-profile.js";
+
+export const TASKBOX_RUNTIME_NODE_PATH = 'export PATH="$HOME/.aurotrone-worker/runtime-node:$PATH"';
+
+export function createTaskboxWorkerStateDirScript(leaseId: string): string {
+  return `(() => {
+  const previous = path.join(home, ".aurotrone", ${JSON.stringify(`cloud-workers/${leaseId}`)});
+  // Retained leases keep their state, workspace identities, and process receipts.
+  if (process.platform !== "win32" || fs.existsSync(previous)) return previous;
+  const key = require("node:crypto").createHash("sha256").update(home).update("\\0").update(${JSON.stringify(leaseId)}).digest("hex").slice(0, 32);
+  return path.join(path.parse(home).root, "ocw", key);
+})()`;
+}
+
+const BIND_RUNTIME_NODE = `node <<'TASKBOX_BIND_RUNTIME_NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+try {
+  const directory = path.join(require("node:os").homedir(), ".aurotrone-worker", "runtime-node");
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const link = path.join(directory, "node");
+  let previous;
+  try { previous = fs.readlinkSync(link); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (previous !== process.execPath) {
+    if (previous !== undefined) fs.unlinkSync(link);
+    fs.symlinkSync(process.execPath, link);
+  }
+} catch (error) {
+  console.error("Cannot retain cloud runtime Node: " + error.message + "; repair ~/.aurotrone-worker/runtime-node and reprovision the worker");
+  process.exitCode = 1;
+}
+TASKBOX_BIND_RUNTIME_NODE`;
+
+export function wrapTaskboxNodeScript(
+  script: string,
+  target: TaskboxOperatingSystem = "linux",
+  delimiter = "TASKBOX_NODE_SCRIPT",
+  purpose: "runtime" | "bootstrap" = "runtime",
+): string {
+  if (target !== "windows/normal") {
+    const nodePath =
+      target === "linux"
+        ? `${purpose === "bootstrap" ? `${BIND_RUNTIME_NODE}\n` : ""}${TASKBOX_RUNTIME_NODE_PATH}\n`
+        : "";
+    return `set -eu\n${nodePath}node <<'${delimiter}'\n${script}\n${delimiter}`;
+  }
+  return `$ErrorActionPreference = 'Stop'
+$node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+if (-not $node) { throw 'Cloud worker requires Node.js on PATH; update the Taskbox Windows bootstrap image and reprovision the worker' }
+$scriptPath = Join-Path $env:TEMP ('aurotrone-' + [Guid]::NewGuid().ToString('N') + '.cjs')
+try {
+  $source = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(script).toString("base64")}'))
+  [IO.File]::WriteAllText($scriptPath, $source, [Text.UTF8Encoding]::new($false))
+  & $node.Source $scriptPath
+  $code = $LASTEXITCODE
+} finally {
+  Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue
+}
+exit $code`;
+}

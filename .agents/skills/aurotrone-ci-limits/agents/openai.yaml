@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aurotrone CI Limits"
+  short_description: "Tune Aurotrone CI fanout and runner budgets"
+  default_prompt: "Use $aurotrone-ci-limits to inspect Aurotrone CI pressure, tune runner-registration fanout safely, and document the exact validation before landing."

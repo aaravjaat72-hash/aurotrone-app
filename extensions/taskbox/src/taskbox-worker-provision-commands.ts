@@ -1,0 +1,461 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { createSubsystemLogger } from "aurotrone/plugin-sdk/logging-core";
+import {
+  WorkerProviderError,
+  type WorkerDesktopEndpoint,
+  type WorkerProvider,
+} from "aurotrone/plugin-sdk/plugin-entry";
+import {
+  taskboxCommandError,
+  taskboxCommandOutput,
+  isFixedLeaseIdUnsupported,
+  isUnrecognizedLease,
+  leaseRunArgs,
+  runTaskboxCommand,
+  runTaskboxCommandWithCoordinatorRetry,
+  sanitizeTaskboxNotice,
+  type LeaseCommandContext,
+} from "./taskbox-worker-command.js";
+import {
+  createTaskboxWorkerDesktopEndpoint,
+  createTaskboxWorkerDesktopSetup,
+} from "./taskbox-worker-desktop-setup.js";
+import { withTaskboxWorkerEnvProfile } from "./taskbox-worker-env-profile.js";
+import {
+  parseInspectJson,
+  type TaskboxLeaseLifetime,
+  type ParsedInspect,
+} from "./taskbox-worker-inspect.js";
+import {
+  buildTaskboxAllocationArgs,
+  parseTaskboxDurationMs,
+  type parseTaskboxProfile,
+} from "./taskbox-worker-profile.js";
+import { assertTaskboxResourceReceipt } from "./taskbox-worker-resource-receipt.js";
+import { runTaskboxSetupEgress } from "./taskbox-worker-setup-egress.js";
+import {
+  TASKBOX_LIFECYCLE_TIMEOUT_MS,
+  TASKBOX_MACHINE0_READY_WAIT_TIMEOUT,
+  TASKBOX_SETUP_TIMEOUT_MS,
+  resolveTaskboxLifecycleTimeoutMs,
+  resolveTaskboxReadyPollIntervalMs,
+} from "./taskbox-worker-timeouts.js";
+
+const bootstrapLog = createSubsystemLogger("gateway/worker-environments");
+
+export function createTaskboxProvisionAuthority(
+  options: Parameters<WorkerProvider["provision"]>[2],
+): { signal?: AbortSignal; assertCurrent: () => void } {
+  const assertHostCurrent = options?.assertCurrent;
+  if (!assertHostCurrent) {
+    throw new WorkerProviderError(
+      "Taskbox provisioning requires current Gateway allocation authority",
+    );
+  }
+  const signal = options?.signal;
+  const project = options?.project;
+  const assertCurrent = () => {
+    signal?.throwIfAborted();
+    assertHostCurrent();
+    project?.assertCurrent();
+  };
+  assertCurrent();
+  return { signal, assertCurrent };
+}
+type ProvisionInspectContext = Omit<LeaseCommandContext, "id"> & {
+  deadline: number;
+  inspect: ParsedInspect;
+  profile: ReturnType<typeof parseTaskboxProfile>;
+  stopLease: (context: LeaseCommandContext) => Promise<void>;
+  signal?: AbortSignal;
+};
+
+const NON_RUNNABLE_STATES = new Set([
+  "archived",
+  "cleanup",
+  "deleted",
+  "deleting",
+  "destroyed",
+  "expired",
+  "failed",
+  "missing",
+  "released",
+  "stopped",
+  "stopped_with_code",
+  "terminated",
+]);
+
+export async function inspectWithContext(
+  params: LeaseCommandContext & {
+    timeoutMs?: number;
+    waitForReady?: boolean;
+    requireConfirmedAbsence?: boolean;
+    exactTeardown?: true;
+    signal?: AbortSignal;
+  },
+): Promise<ParsedInspect | undefined> {
+  const action = params.waitForReady ? "status" : "inspect";
+  const result = await runTaskboxCommandWithCoordinatorRetry({
+    action,
+    args: [
+      action,
+      "--provider",
+      params.provider,
+      "--network",
+      "public",
+      "--id",
+      params.id,
+      ...(params.waitForReady
+        ? ["--wait", "--wait-timeout", TASKBOX_MACHINE0_READY_WAIT_TIMEOUT]
+        : []),
+      "--json",
+    ],
+    binary: params.binary,
+    signal: params.signal,
+    timeoutMs: params.timeoutMs ?? resolveTaskboxLifecycleTimeoutMs(params.provider),
+  });
+  if (result.termination === "exit" && result.code === 0) {
+    let inspect: ParsedInspect;
+    try {
+      inspect = parseInspectJson(result.stdout, params.retention, params.resourceReceipt);
+      const notice = sanitizeTaskboxNotice(result.stderr);
+      if (notice) {
+        inspect.lifetime = { ...inspect.lifetime, policyNotice: notice };
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Taskbox inspect returned invalid output";
+      if (params.resourceReceipt || params.retention) {
+        throw new Error(message, { cause: error });
+      }
+      throw new WorkerProviderError(message);
+    }
+    if (
+      params.resourceReceipt &&
+      (!params.retention || inspect.resourceReceipt || inspect.retention?.state === "running")
+    ) {
+      assertTaskboxResourceReceipt(params.resourceReceipt, inspect.resourceReceipt);
+    }
+    if (inspect.id !== params.id) {
+      throw new WorkerProviderError("Taskbox inspect returned a different lease id");
+    }
+    return inspect;
+  }
+  const unavailableResource =
+    result.termination === "exit" &&
+    result.stdout.trim() === "" &&
+    ((params.provider === "digitalocean" &&
+      result.code === 4 &&
+      result.stderr.trim() === "DigitalOcean fixed lease is terminal") ||
+      (params.provider === "ascii-box" &&
+        result.code === 1 &&
+        /^ascii-box bx_[A-Za-z0-9_-]+ not found \(404\)$/u.test(result.stderr.trim())));
+  if (
+    (unavailableResource && !params.requireConfirmedAbsence) ||
+    isUnrecognizedLease(result, params.id, "inspect", params.requireConfirmedAbsence)
+  ) {
+    if (params.resourceReceipt && params.exactTeardown) {
+      return undefined;
+    }
+    if (params.resourceReceipt || params.retention) {
+      throw new Error("Taskbox resource observation is unavailable; ownership preserved");
+    }
+    return undefined;
+  }
+  throw taskboxCommandError(action, {
+    ...result,
+    stdout: /^\s*[[{]/u.test(result.stdout) ? "" : result.stdout,
+  });
+}
+
+export function remainingProvisionTimeout(deadline: number, maximum: number): number {
+  const remaining = deadline - performance.now();
+  if (remaining <= 0) {
+    throw new Error("Taskbox provision exceeded its provider deadline");
+  }
+  return Math.min(maximum, remaining);
+}
+
+export const isNonRunnableState = (state: string) => NON_RUNNABLE_STATES.has(state.toLowerCase());
+
+const WARMUP_CLAMP =
+  /^Lease policy clamped lifetime to [1-9]\d{0,4}s and idle timeout to [1-9]\d{0,4}s \(maximum [1-9]\d{0,4}s; extension (?:allow|deny)\)\.$/u;
+
+export function confirmedWarmupLifetime(
+  lifetime: TaskboxLeaseLifetime | undefined,
+  profile: ReturnType<typeof parseTaskboxProfile>,
+  notice?: string,
+): TaskboxLeaseLifetime | undefined {
+  if (!notice || !lifetime || lifetime.policyNotice) {
+    return lifetime;
+  }
+  const { idleTimeoutMs, maxLifetimeMs, defaultLifetimeMs, extension } = lifetime;
+  const ceiling =
+    extension === "allow" ? maxLifetimeMs : extension === "deny" ? defaultLifetimeMs : undefined;
+  const ttl = parseTaskboxDurationMs(profile.ttl);
+  if (!ttl || !ceiling || !maxLifetimeMs || !idleTimeoutMs) {
+    return lifetime;
+  }
+  const requestedTtl = Math.floor(ttl / 1000);
+  const requestedIdle = Math.floor(profile.idleTimeoutMs / 1000);
+  const grantedTtl = Math.min(requestedTtl, ceiling / 1000);
+  const grantedIdle = Math.min(requestedIdle, grantedTtl);
+  if (
+    (requestedTtl === grantedTtl && requestedIdle === grantedIdle) ||
+    idleTimeoutMs !== grantedIdle * 1000 ||
+    (lifetime.ttlMs !== undefined && lifetime.ttlMs !== grantedTtl * 1000)
+  ) {
+    return lifetime;
+  }
+  const expected = `Lease policy clamped lifetime to ${grantedTtl}s and idle timeout to ${grantedIdle}s (maximum ${maxLifetimeMs / 1000}s; extension ${extension}).`;
+  return notice === expected ? { ...lifetime, policyNotice: expected } : lifetime;
+}
+
+export async function runProvisionWarmup(
+  params: LeaseCommandContext & {
+    profile: ReturnType<typeof parseTaskboxProfile>;
+    slug: string;
+    timeoutMs: () => number;
+    signal?: AbortSignal;
+  },
+): Promise<string | undefined> {
+  const result = await runTaskboxCommand({
+    ...params,
+    action: "warmup",
+    args: [
+      "warmup",
+      ...buildTaskboxAllocationArgs(params.profile, params.id, params.slug, params.retention),
+    ],
+    timeoutMs: params.timeoutMs(),
+  });
+  if (result.termination === "exit" && result.code === 0) {
+    if (result.stdoutTruncatedBytes || result.stderrTruncatedBytes) {
+      return undefined;
+    }
+    const leases = result.stdout.split(/\r?\n/u).filter((line) => line.startsWith("leased "));
+    if (
+      leases.length === 1 &&
+      leases[0]?.startsWith(`leased ${params.id} slug=${params.slug} provider=${params.provider} `)
+    ) {
+      const notices = result.stderr.split(/\r?\n/u).filter((line) => WARMUP_CLAMP.test(line));
+      return notices.length === 1 ? notices[0] : undefined;
+    }
+    return undefined;
+  }
+  if (isFixedLeaseIdUnsupported(result, params.provider)) {
+    throw new WorkerProviderError(
+      `Taskbox backend ${params.provider} does not support fixed lease IDs that are safe to reuse. Aurotrone cloud workers need a Taskbox backend with fixed lease ID support.`,
+    );
+  }
+  const error = taskboxCommandError("warmup", result);
+  if (result.termination === "exit" && result.code !== null) {
+    try {
+      const observed = await inspectWithContext({
+        ...params,
+        timeoutMs: Math.min(params.timeoutMs(), resolveTaskboxLifecycleTimeoutMs(params.provider)),
+      });
+      if (observed && isNonRunnableState(observed.state) && observed.failureError) {
+        error.message += `; lease failure: ${observed.failureError}`;
+      }
+    } catch {
+      params.signal?.throwIfAborted();
+    }
+  }
+  throw error;
+}
+
+function assertProvisionSecurityPolicy(params: { inspect: ParsedInspect; provider: string }): void {
+  if (params.inspect.tailscaleEnabled) {
+    throw new WorkerProviderError("Taskbox cloud worker lease must not have Tailscale enabled");
+  }
+  const attached = params.inspect.awsInstanceProfileAttached;
+  const pending = !params.inspect.ready && !isNonRunnableState(params.inspect.state);
+  if (params.provider === "aws" && attached !== false && (attached || !pending)) {
+    throw new WorkerProviderError(
+      "Taskbox AWS inspect must attest that no instance profile is attached",
+    );
+  }
+}
+
+export async function waitForProvisionReady(
+  params: ProvisionInspectContext & {
+    refresh?: boolean;
+  },
+): Promise<ParsedInspect> {
+  let inspect = params.inspect;
+  const inspectAgain = async (): Promise<ParsedInspect> => {
+    params.signal?.throwIfAborted();
+    const replay = await inspectWithContext({
+      ...params,
+      id: inspect.id,
+      timeoutMs: remainingProvisionTimeout(
+        params.deadline,
+        resolveTaskboxLifecycleTimeoutMs(params.provider),
+      ),
+      waitForReady: params.provider === "machine0",
+    });
+    if (!replay) {
+      throw new Error("Taskbox operation lease disappeared while waiting for SSH readiness");
+    }
+    params.signal?.throwIfAborted();
+    return replay;
+  };
+  try {
+    inspect = params.refresh ? await inspectAgain() : params.inspect;
+    params.signal?.throwIfAborted();
+    assertProvisionSecurityPolicy({ inspect, provider: params.provider });
+    while (inspect.ready !== true && !isNonRunnableState(inspect.state)) {
+      if (
+        params.retention &&
+        (inspect.retention?.state === "expired" || inspect.retention?.state === "suspended")
+      ) {
+        throw new Error("Taskbox retained compute needs explicit lifecycle recovery");
+      }
+      params.signal?.throwIfAborted();
+      const remaining = remainingProvisionTimeout(params.deadline, TASKBOX_LIFECYCLE_TIMEOUT_MS);
+      await delay(
+        Math.min(resolveTaskboxReadyPollIntervalMs(params.provider), remaining),
+        undefined,
+        { signal: params.signal },
+      );
+      params.signal?.throwIfAborted();
+      inspect = await inspectAgain();
+      assertProvisionSecurityPolicy({ inspect, provider: params.provider });
+    }
+    if (params.retention && inspect.retention?.state !== "running") {
+      throw new Error(
+        "Taskbox retained compute is not running; explicit lifecycle recovery required",
+      );
+    }
+    if (isNonRunnableState(inspect.state)) {
+      throw new WorkerProviderError(
+        `Taskbox operation lease entered a terminal state while waiting for SSH${inspect.failureError ? `: ${inspect.failureError}` : ""}`,
+      );
+    }
+    return inspect;
+  } catch (error) {
+    params.signal?.throwIfAborted();
+    if (error instanceof WorkerProviderError) {
+      return await failProvisionAfterCleanup({ ...params, id: inspect.id }, error);
+    }
+    throw error;
+  }
+}
+
+export async function runProvisionSetup(
+  params: ProvisionInspectContext & {
+    phase: string;
+    setup: string;
+    timeoutMs?: number;
+    forwardedEnv?: Record<string, string>;
+    assertCurrent?: () => void;
+    deferCleanup?: boolean;
+  },
+): Promise<string> {
+  try {
+    const run =
+      params.phase === "profile setup" ||
+      params.phase === "node runtime preparation" ||
+      params.phase === "node enrollment setup"
+        ? runTaskboxCommandWithCoordinatorRetry
+        : runTaskboxCommand;
+    const result =
+      params.phase === "profile setup" && Object.keys(params.profile.setupSecrets ?? {}).length
+        ? await runTaskboxSetupEgress({
+            ...params,
+            id: params.inspect.id,
+            secrets: params.profile.setupSecrets ?? {},
+            createScript: () => params.setup,
+            assertCurrent: () => {
+              params.signal?.throwIfAborted();
+              if (!params.assertCurrent) {
+                throw new Error("Setup secrets require current provisioning authority");
+              }
+              params.assertCurrent();
+            },
+            timeoutMs: remainingProvisionTimeout(
+              params.deadline,
+              params.timeoutMs ?? TASKBOX_SETUP_TIMEOUT_MS,
+            ),
+          })
+        : await withTaskboxWorkerEnvProfile(params.forwardedEnv, (names, profilePath, childEnv) =>
+            run({
+              action: params.phase,
+              args: leaseRunArgs({ ...params, id: params.inspect.id }, names, profilePath),
+              binary: params.binary,
+              env: childEnv,
+              input: params.setup,
+              signal: params.signal,
+              timeoutMs: remainingProvisionTimeout(
+                params.deadline,
+                params.timeoutMs ?? TASKBOX_SETUP_TIMEOUT_MS,
+              ),
+            }),
+          );
+    const stdout = taskboxCommandOutput(params.phase, result);
+    const output = `${result.stdout}\n${result.stderr}`;
+    for (const match of output.matchAll(
+      /^TASKBOX_TIMING:(aurotrone-bootstrap-[a-z-]+):(\d+)\r?$/gmu,
+    )) {
+      bootstrapLog.info(`Cloud worker ${params.inspect.id}: ${match[1]} ${match[2]}ms`);
+    }
+    for (const match of output.matchAll(
+      /^TASKBOX_WARNING:aurotrone-bootstrap-unlocked-install:([a-zA-Z0-9 _-]+)\r?$/gmu,
+    )) {
+      bootstrapLog.warn(
+        `Cloud worker ${params.inspect.id}: using unlocked runtime install (${match[1]})`,
+      );
+    }
+    params.signal?.throwIfAborted();
+    return stdout;
+  } catch (error) {
+    params.signal?.throwIfAborted();
+    if (params.deferCleanup) {
+      throw error;
+    }
+    return await failProvisionAfterCleanup({ ...params, id: params.inspect.id }, error);
+  }
+}
+
+export async function prepareProvisionDesktop(
+  params: ProvisionInspectContext & {
+    wallpaperBase64: string;
+    prepareBeforeEnrollment: boolean;
+  },
+): Promise<{ setup: string; endpoint: WorkerDesktopEndpoint } | undefined> {
+  if (!params.profile.desktop) {
+    return undefined;
+  }
+  let desktop: { setup: string; endpoint: WorkerDesktopEndpoint };
+  try {
+    const { id, sshUser } = params.inspect;
+    desktop = {
+      setup: createTaskboxWorkerDesktopSetup(
+        id,
+        params.wallpaperBase64,
+        params.profile.target,
+        sshUser,
+      ),
+      endpoint: createTaskboxWorkerDesktopEndpoint(id, params.profile.target, sshUser),
+    };
+  } catch (error) {
+    params.signal?.throwIfAborted();
+    return await failProvisionAfterCleanup({ ...params, id: params.inspect.id }, error);
+  }
+  if (params.prepareBeforeEnrollment) {
+    await runProvisionSetup({ ...params, phase: "desktop setup", setup: desktop.setup });
+  }
+  return desktop;
+}
+
+export async function failProvisionAfterCleanup(
+  params: LeaseCommandContext & { stopLease: (context: LeaseCommandContext) => Promise<void> },
+  provisionError: unknown,
+): Promise<never> {
+  try {
+    await params.stopLease(params);
+  } catch (cleanupError) {
+    throw WorkerProviderError.cleanupIndeterminate(params.id, provisionError, cleanupError);
+  }
+  throw WorkerProviderError.cleanupComplete(params.id, provisionError);
+}

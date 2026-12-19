@@ -1,0 +1,507 @@
+import { PLUGIN_CAPABILITY_CONSENT_REQUIRED } from "../../packages/gateway-protocol/src/capability-consent-error-details.js";
+import type { AurotroneConfig } from "../config/types.aurotrone.js";
+import type { PluginInstallRecord } from "../config/types.plugins.js";
+import { parseSkillHubPluginSpec } from "../infra/skillhub-spec.js";
+import { readInstalledPackageVersion } from "../infra/package-update-utils.js";
+import type { UpdateChannel } from "../infra/update-channels.js";
+import { buildBundledPluginLoadPathAliases } from "./bundled-load-path-aliases.js";
+import { resolveBundledPluginSources } from "./bundled-sources.js";
+import {
+  capturePluginCapabilityConsentHandlerErrors,
+  prepareManagedPluginArtifactConsentHandler,
+  type PluginCapabilityConsentHandler,
+} from "./capability-consent.js";
+import { isUnavailableSkillHubTarget } from "./skillhub-error-codes.js";
+import { buildSkillHubPluginInstallRecordFields } from "./skillhub-install-records.js";
+import type { installPluginFromSkillHub } from "./skillhub.js";
+import {
+  getExternalizedBundledPluginSkillHubSpec,
+  getExternalizedBundledPluginNpmSpec,
+  getExternalizedBundledPluginTargetId,
+  type ExternalizedBundledPluginBridge,
+} from "./externalized-bundled-plugins.js";
+import {
+  installWithChannelFallback,
+  installWithSourceFallback,
+  NpmChannelResolutionError,
+  resolvePluginInstallSources,
+  resolveSkillHubInstallSpecsForUpdateChannel,
+  resolveNpmInstallSpecsForUpdateChannel,
+} from "./install-channel-specs.js";
+import {
+  copyPluginInstallTransactionRequest,
+  retainPluginInstallTransaction,
+  withPluginInstallTransactions,
+} from "./install-transaction.js";
+import type { installPluginFromNpmSpec } from "./install.js";
+import { buildNpmResolutionInstallFields, recordPluginInstall } from "./installs.js";
+import { ManagedPluginLifecycleError } from "./management-lifecycle-error.js";
+import { withPluginLifecycleLease } from "./plugin-lifecycle-lease.js";
+import { listStaleLocalBundledPluginInstallRecords } from "./stale-local-bundled-plugin-install-records.js";
+import { formatSkillHubInstallFailure, formatNpmInstallFailure } from "./update-attempt.js";
+import {
+  buildLoadPathHelpers,
+  isBridgeBundledPathRecord,
+  isExternalizedBundledPluginEnabled,
+  migratePluginConfigId,
+  userPathsEqual,
+  removeBridgeBundledLoadPaths,
+  resolveBridgeInstallRecord,
+} from "./update-config.js";
+import {
+  isBridgeRegistryInstall,
+  isTrustedSourceLinkedOfficialBridgeNpmInstall,
+  resolveNpmSpecPackageName,
+  type PluginUpdateLogger,
+  type PluginUpdateOutcome,
+} from "./update-source.js";
+
+type PluginChannelSyncSummary = {
+  switchedToBundled: string[];
+  switchedToSkillHub: string[];
+  switchedToNpm: string[];
+  warnings: string[];
+  errors: Pick<PluginUpdateOutcome, "pluginId" | "message" | "code">[];
+};
+
+export type PluginChannelSyncResult = {
+  config: AurotroneConfig;
+  changed: boolean;
+  summary: PluginChannelSyncSummary;
+};
+
+export async function syncPluginsForUpdateChannel(params: {
+  config: AurotroneConfig;
+  channel: UpdateChannel;
+  coreVersion?: string;
+  timeoutMs?: number;
+  workTimeoutMs?: number | null;
+  skipIds?: ReadonlySet<string>;
+  workspaceDir?: string;
+  env?: NodeJS.ProcessEnv;
+  logger?: PluginUpdateLogger;
+  externalizedBundledPluginBridges?: readonly ExternalizedBundledPluginBridge[];
+  onCapabilityConsent?: PluginCapabilityConsentHandler;
+  beforePersistentEffect?: () => void;
+}): Promise<PluginChannelSyncResult> {
+  return await withPluginLifecycleLease(
+    { env: params.env, assertCurrent: params.beforePersistentEffect },
+    (lease) => withPluginInstallTransactions(params, lease, syncPluginsForUpdateChannelWithLease),
+  );
+}
+
+async function syncPluginsForUpdateChannelWithLease(
+  params: Parameters<typeof syncPluginsForUpdateChannel>[0],
+): Promise<PluginChannelSyncResult> {
+  const env = params.env ?? process.env;
+  const logger = params.logger ?? {};
+  const consent = capturePluginCapabilityConsentHandlerErrors(params.onCapabilityConsent);
+  const summary: PluginChannelSyncSummary = {
+    switchedToBundled: [],
+    switchedToSkillHub: [],
+    switchedToNpm: [],
+    warnings: [],
+    errors: [],
+  };
+  const bundled = resolveBundledPluginSources({
+    workspaceDir: params.workspaceDir,
+    env,
+  });
+
+  let next = params.config;
+  const loadHelpers = buildLoadPathHelpers(next.plugins?.load?.paths ?? [], env);
+  const addBundledLoadPath = (localPath: string) => {
+    if (buildBundledPluginLoadPathAliases(localPath).length === 0) {
+      loadHelpers.addPath(localPath);
+    }
+  };
+  let installs = next.plugins?.installs ?? {};
+  let changed = false;
+  const retainedLinks = new Set<string>();
+  for (const [pluginId, record] of Object.entries(installs)) {
+    const bundledInfo = bundled.get(pluginId);
+    if (params.skipIds?.has(pluginId) || record.source !== "path" || !bundledInfo) {
+      continue;
+    }
+    const linkedPath = loadHelpers.paths.find(
+      (loadPath) =>
+        !userPathsEqual(loadPath, bundledInfo.localPath, env) &&
+        (userPathsEqual(loadPath, record.sourcePath, env) ||
+          userPathsEqual(loadPath, record.installPath, env)),
+    );
+    if (!linkedPath) {
+      continue;
+    }
+    retainedLinks.add(pluginId);
+    const warning = `Retained linked plugin "${pluginId}" at ${linkedPath}; update this plugin at its source.`;
+    summary.warnings.push(warning);
+    logger.warn?.(warning);
+  }
+
+  const retired = new Set(
+    listStaleLocalBundledPluginInstallRecords({ installRecords: installs, bundled, env }).map(
+      ({ pluginId }) => pluginId,
+    ),
+  );
+  for (const [pluginId, record] of Object.entries(installs)) {
+    if (retainedLinks.has(pluginId) || params.skipIds?.has(pluginId)) {
+      retired.delete(pluginId);
+      continue;
+    }
+    const bundledInfo = bundled.get(pluginId);
+    if (params.channel !== "dev" || !bundledInfo) {
+      continue;
+    }
+    if (buildBundledPluginLoadPathAliases(bundledInfo.localPath).length > 0) {
+      retired.add(pluginId);
+      summary.switchedToBundled.push(pluginId);
+      continue;
+    }
+    if (retired.has(pluginId)) {
+      continue;
+    }
+    addBundledLoadPath(bundledInfo.localPath);
+    const alreadyBundled =
+      record.source === "path" && userPathsEqual(record.sourcePath, bundledInfo.localPath, env);
+    if (alreadyBundled) {
+      continue;
+    }
+    next = recordPluginInstall(next, {
+      pluginId,
+      source: "path",
+      sourcePath: bundledInfo.localPath,
+      installPath: bundledInfo.localPath,
+      ...(bundledInfo.contextEngineIds
+        ? { contextEngineIdsByPlugin: { [pluginId]: [...bundledInfo.contextEngineIds] } }
+        : {}),
+      spec: record.spec ?? bundledInfo.npmSpec,
+      version: record.version,
+    });
+    summary.switchedToBundled.push(pluginId);
+    changed = true;
+  }
+  installs = next.plugins?.installs ?? installs;
+  if (retired.size > 0) {
+    installs = Object.fromEntries(
+      Object.entries(installs).filter(([pluginId]) => !retired.has(pluginId)),
+    );
+    next = { ...next, plugins: { ...next.plugins, installs } };
+    changed = true;
+  }
+  if (params.channel !== "dev") {
+    const bridges = params.externalizedBundledPluginBridges ?? [];
+    for (const bridge of bridges) {
+      const targetPluginId = getExternalizedBundledPluginTargetId(bridge);
+      const bundledInfo = bundled.get(bridge.bundledPluginId);
+      if (bundledInfo) {
+        continue;
+      }
+      const existing = resolveBridgeInstallRecord({ installs, bridge });
+      if (
+        params.skipIds?.has(bridge.bundledPluginId) ||
+        params.skipIds?.has(targetPluginId) ||
+        (existing && params.skipIds?.has(existing.pluginId))
+      ) {
+        continue;
+      }
+      if (
+        !isExternalizedBundledPluginEnabled({
+          config: next,
+          bridge,
+        })
+      ) {
+        continue;
+      }
+
+      if (existing && isBridgeRegistryInstall(bridge, existing.record)) {
+        if (existing.pluginId !== targetPluginId) {
+          next = migratePluginConfigId(next, existing.pluginId, targetPluginId);
+          installs = next.plugins?.installs ?? {};
+          changed = true;
+        }
+        removeBridgeBundledLoadPaths({ bridge, loadPaths: loadHelpers, env });
+        continue;
+      }
+      if (existing && !isBridgeBundledPathRecord({ bridge, record: existing.record, env })) {
+        continue;
+      }
+
+      const npmSpec = getExternalizedBundledPluginNpmSpec(bridge);
+      const skillhubSpec = getExternalizedBundledPluginSkillHubSpec(bridge);
+      const trustedSourceLinkedOfficialInstall = isTrustedSourceLinkedOfficialBridgeNpmInstall({
+        targetPluginId,
+        npmSpec,
+      });
+      let channelNpmSpecs: Awaited<
+        ReturnType<typeof resolveNpmInstallSpecsForUpdateChannel>
+      > | null;
+      try {
+        channelNpmSpecs =
+          npmSpec && trustedSourceLinkedOfficialInstall
+            ? await resolveNpmInstallSpecsForUpdateChannel({
+                spec: npmSpec,
+                timeoutMs: params.timeoutMs,
+                updateChannel: params.channel,
+                officialPackageName: resolveNpmSpecPackageName(npmSpec),
+                coreVersion: params.coreVersion,
+              })
+            : null;
+      } catch (error) {
+        if (!(error instanceof NpmChannelResolutionError)) {
+          throw error;
+        }
+        summary.errors.push({ pluginId: targetPluginId, message: error.message, code: error.code });
+        logger.warn?.(error.message);
+        continue;
+      }
+      const effectiveNpmSpec = channelNpmSpecs?.installSpec ?? npmSpec;
+      const sources = resolvePluginInstallSources({
+        npmSpec: effectiveNpmSpec,
+        skillhubSpec,
+      });
+      if (sources.length === 0) {
+        const message = `Failed to update ${targetPluginId}: no declared remote source.`;
+        summary.errors.push({ pluginId: targetPluginId, message });
+        logger.error?.(message);
+        continue;
+      }
+
+      const install = async (source: "npm" | "skillhub", spec: string) => {
+        const expectedIntegrity =
+          source === "npm" && spec === npmSpec ? bridge.expectedIntegrity?.trim() : undefined;
+        const capabilityConsent = await prepareManagedPluginArtifactConsentHandler({
+          config: next,
+          env,
+          source,
+          spec,
+          previousRecords: installs,
+          expectedIntegrity,
+          onCapabilityConsent: consent.onCapabilityConsent,
+          beforePersistentEffect: params.beforePersistentEffect,
+        });
+        const options = copyPluginInstallTransactionRequest(params, {
+          spec,
+          config: next,
+          mode: "update" as const,
+          timeoutMs: params.timeoutMs,
+          workTimeoutMs: params.workTimeoutMs,
+          expectedPluginId: targetPluginId,
+          logger,
+          onPluginArtifactAccept: capabilityConsent.onPluginArtifactAccept,
+          onBeforePluginArtifactCommit: capabilityConsent.onBeforePluginArtifactCommit,
+        });
+        let result:
+          | Awaited<ReturnType<typeof installPluginFromNpmSpec>>
+          | Awaited<ReturnType<typeof installPluginFromSkillHub>>;
+        try {
+          if (source === "skillhub") {
+            const { installPluginFromSkillHub } = await import("./skillhub.js");
+            result = await installPluginFromSkillHub({
+              ...options,
+              baseUrl: bridge.skillhubUrl,
+              env,
+            });
+          } else {
+            const { installPluginFromNpmSpec } = await import("./install.js");
+            result = await installPluginFromNpmSpec({
+              ...options,
+              expectedIntegrity,
+              trustedSourceLinkedOfficialInstall,
+              npmMetadata: channelNpmSpecs?.npmResolution
+                ? { spec: channelNpmSpecs.installSpec, metadata: channelNpmSpecs.npmResolution }
+                : undefined,
+            });
+          }
+          retainPluginInstallTransaction(params, result);
+        } catch (error) {
+          params.beforePersistentEffect?.();
+          consent.rethrowCallbackError();
+          if (!(error instanceof ManagedPluginLifecycleError)) {
+            throw error;
+          }
+          return {
+            result: {
+              ok: false as const,
+              error: error.message,
+              code: error.capabilityConsent ? PLUGIN_CAPABILITY_CONSENT_REQUIRED : undefined,
+            },
+            capabilityConsent,
+            installSpec: spec,
+          };
+        }
+        consent.rethrowCallbackError();
+        params.beforePersistentEffect?.();
+        return { result, capabilityConsent, installSpec: spec };
+      };
+      let channelSkillHubSpecs:
+        | Awaited<ReturnType<typeof resolveSkillHubInstallSpecsForUpdateChannel>>
+        | undefined;
+      const {
+        attempt: { result, capabilityConsent, installSpec },
+        source: installedSource,
+      } = await installWithSourceFallback({
+        sources,
+        install: async (source) => {
+          if (source.source === "npm") {
+            return await install("npm", source.spec);
+          }
+          channelSkillHubSpecs = await resolveSkillHubInstallSpecsForUpdateChannel({
+            spec: source.spec,
+            updateChannel: params.channel,
+            baseUrl: bridge.skillhubUrl,
+            timeoutMs: params.timeoutMs,
+            officialPackageName: trustedSourceLinkedOfficialInstall
+              ? parseSkillHubPluginSpec(source.spec)?.name
+              : undefined,
+            coreVersion: params.coreVersion,
+          });
+          return await installWithChannelFallback({
+            installSpec: channelSkillHubSpecs.installSpec,
+            fallbackSpec: channelSkillHubSpecs.fallbackSpec,
+            install: (spec) => install("skillhub", spec),
+            isRetryable: (attempt) =>
+              !attempt.result.ok && isUnavailableSkillHubTarget(attempt.result),
+          });
+        },
+        result: (attempt) => attempt.result,
+        onFallback: (warning) => {
+          summary.warnings.push(warning);
+          logger.warn?.(warning);
+        },
+      });
+      const installSource = installedSource.source;
+
+      if (!result.ok) {
+        const auroHubTrustWarning =
+          installSource === "skillhub" &&
+          "warning" in result &&
+          typeof result.warning === "string" &&
+          result.warning.trim().length > 0
+            ? result.warning
+            : null;
+        if (auroHubTrustWarning) {
+          summary.warnings.push(auroHubTrustWarning);
+        }
+        const failure =
+          installSource === "skillhub"
+            ? formatSkillHubInstallFailure({
+                pluginId: targetPluginId,
+                spec: installSpec,
+                phase: "update",
+                error: result.error,
+              })
+            : formatNpmInstallFailure({
+                pluginId: targetPluginId,
+                spec: installSpec,
+                phase: "update",
+                result,
+              });
+        const message = `${failure}\nBundled relocation did not install the replacement plugin payload; resolve the error above, then run "aurotrone update repair".`;
+        summary.errors.push({ pluginId: targetPluginId, message, code: result.code });
+        logger.error?.(message);
+        continue;
+      }
+
+      const resolvedPluginId = result.pluginId;
+      if (existing && existing.pluginId !== resolvedPluginId) {
+        next = migratePluginConfigId(next, existing.pluginId, resolvedPluginId);
+      }
+      const nextVersion = result.version ?? (await readInstalledPackageVersion(result.targetDir));
+      let record: PluginInstallRecord;
+      if (installSource === "skillhub") {
+        const skillhubResult = result as Extract<
+          Awaited<ReturnType<typeof installPluginFromSkillHub>>,
+          { ok: true }
+        >;
+        record = {
+          ...buildSkillHubPluginInstallRecordFields(skillhubResult.skillhub),
+          spec: channelSkillHubSpecs?.recordSpec ?? installSpec,
+          installPath: result.targetDir,
+          version: nextVersion,
+        };
+      } else {
+        const npmResult = result as Extract<
+          Awaited<ReturnType<typeof installPluginFromNpmSpec>>,
+          { ok: true }
+        >;
+        record = {
+          source: "npm",
+          spec: channelNpmSpecs?.recordSpec ?? installSpec,
+          installPath: result.targetDir,
+          version: nextVersion,
+          ...buildNpmResolutionInstallFields(npmResult.npmResolution),
+        };
+      }
+      next = recordPluginInstall(next, {
+        pluginId: resolvedPluginId,
+        ...capabilityConsent.applyAcceptedSurface(resolvedPluginId, record),
+      });
+      installs = next.plugins?.installs ?? {};
+      if (existing?.record.sourcePath) {
+        loadHelpers.removePath(existing.record.sourcePath);
+      }
+      if (existing?.record.installPath) {
+        loadHelpers.removePath(existing.record.installPath);
+      }
+      removeBridgeBundledLoadPaths({ bridge, loadPaths: loadHelpers, env });
+      if (installSource === "skillhub") {
+        summary.switchedToSkillHub.push(resolvedPluginId);
+      } else {
+        summary.switchedToNpm.push(resolvedPluginId);
+      }
+      changed = true;
+    }
+
+    for (const [pluginId, record] of Object.entries(installs)) {
+      const bundledInfo = bundled.get(pluginId);
+      if (!bundledInfo || retainedLinks.has(pluginId) || params.skipIds?.has(pluginId)) {
+        continue;
+      }
+
+      if (record.source === "npm") {
+        loadHelpers.removePath(bundledInfo.localPath);
+        continue;
+      }
+
+      if (record.source !== "path") {
+        continue;
+      }
+      if (!userPathsEqual(record.sourcePath, bundledInfo.localPath, env)) {
+        continue;
+      }
+      addBundledLoadPath(bundledInfo.localPath);
+      if (userPathsEqual(record.installPath, bundledInfo.localPath, env)) {
+        continue;
+      }
+
+      next = recordPluginInstall(next, {
+        pluginId,
+        source: "path",
+        sourcePath: bundledInfo.localPath,
+        installPath: bundledInfo.localPath,
+        ...(bundledInfo.contextEngineIds
+          ? { contextEngineIdsByPlugin: { [pluginId]: [...bundledInfo.contextEngineIds] } }
+          : {}),
+        spec: record.spec ?? bundledInfo.npmSpec,
+        version: record.version,
+      });
+      changed = true;
+    }
+  }
+
+  if (loadHelpers.changed) {
+    next = {
+      ...next,
+      plugins: {
+        ...next.plugins,
+        load: {
+          ...next.plugins?.load,
+          paths: loadHelpers.paths,
+        },
+      },
+    };
+    changed = true;
+  }
+
+  return { config: next, changed, summary };
+}

@@ -1,0 +1,22 @@
+title: SkillHub skill install evidence
+
+scenario:
+  id: skillhub-skill-installs
+  surface: skillhub
+  category: skillhub.plugin-lifecycle-and-health
+  coverage:
+    primary:
+      - skillhub.skillhub-skill-installs
+  objective: Link SkillHub-backed skill install e2e coverage to SkillHub maturity accounting.
+  successCriteria:
+    - The CLI resolves a SkillHub skill install descriptor.
+    - The GitHub-backed skill archive is downloaded and installed into the state directory.
+    - Install telemetry reports the installed skill slug and version.
+  docsRefs:
+    - contributing/help/testing.md
+  codeRefs:
+    - src/cli/skills-cli.skillhub-install.e2e.test.ts
+  execution:
+    kind: vitest
+    path: src/cli/skills-cli.skillhub-install.e2e.test.ts
+    summary: Vitest e2e coverage for SkillHub-backed skill installs.

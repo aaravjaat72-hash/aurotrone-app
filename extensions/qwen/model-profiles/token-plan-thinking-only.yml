@@ -1,0 +1,21 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: qwen-token-plan-thinking-only
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/28093c2ab78246e82ffa5c3c2423e07d158fc16b/extensions/qwen/index.ts#L219-L224
+      revision: 28093c2ab78246e82ffa5c3c2423e07d158fc16b
+extends: aurotrone/base
+appliesTo:
+  providers: [qwen-token-plan]
+  classes: ["aurotrone:qwen-token-plan-thinking-only"]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: low

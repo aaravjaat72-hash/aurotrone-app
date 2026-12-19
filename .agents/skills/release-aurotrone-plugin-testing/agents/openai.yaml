@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aurotrone Plugin Pre-Release Testing"
+  short_description: "Plan plugin release validation"
+  default_prompt: "Use $release-aurotrone-plugin-testing to plan or run pre-release Aurotrone plugin validation across package, lifecycle, doctor, gateway, SDK, and live-ish proof."

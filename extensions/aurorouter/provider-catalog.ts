@@ -1,0 +1,759 @@
+import { ModelInferenceCapabilitiesSchema } from "aurotrone/plugin-sdk/decisions";
+import type { ProviderRuntimeModel } from "aurotrone/plugin-sdk/plugin-entry";
+import {
+  getCachedLiveProviderModelRows,
+  loadBundledModelIdentityFactsResolver,
+} from "aurotrone/plugin-sdk/provider-catalog-live-runtime";
+import {
+  MISTRAL_MODEL_TRANSPORT_PATCH,
+  XAI_TOOL_MODEL_COMPAT,
+  type ModelDefinitionConfig,
+  type ModelProviderConfig,
+} from "aurotrone/plugin-sdk/provider-model-shared";
+import {
+  asFiniteNumberInRange,
+  asOptionalRecord,
+  asPositiveSafeInteger,
+  normalizeOptionalString,
+  normalizeTrimmedStringList,
+} from "aurotrone/plugin-sdk/string-coerce-runtime";
+import { normalizeAuroRouterRootUrl } from "./base-url.js";
+import {
+  readAuroRouterCapabilityOffers,
+  type AuroRouterCapabilityOffer,
+} from "./capability-offers.js";
+import { converseBaseUrl, selectConverseOffer } from "./converse-offer.js";
+import manifest from "./aurotrone.plugin.json" with { type: "json" };
+import { selectOpenCodeProxyOffer } from "./opencode-offer.js";
+import { AUROUTER_ROUTE_METADATA_KEY as ROUTE_METADATA_KEY } from "./provider-policy-api.js";
+
+export const decisionCapabilities = ModelInferenceCapabilitiesSchema.parse(
+  manifest.modelCatalog.providers.aurorouter.models.find(
+    (model) => model.id === "openai/gpt-6-luna",
+  )?.inference,
+);
+
+const PROVIDER_ID = "aurorouter";
+export const AUROUTER_MODEL_NOT_OFFERED_CODE = "aurorouter_model_not_offered";
+export const AUROUTER_POOL_UNAVAILABLE_CODE = "upstream_grant_pool_unavailable";
+
+export class AuroRouterCatalogRefusal extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
+const CATALOG_CACHE_TTL_MS = 60 * 60_000;
+const DEFAULT_CONTEXT_WINDOW = 200_000;
+const DEFAULT_MAX_TOKENS = 32_768;
+const DEFAULT_COST = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+};
+
+export const AUROUTER_REASONING_EFFORT_LEVELS = [
+  ["none", "off"],
+  ["minimal", "minimal"],
+  ["low", "low"],
+  ["medium", "medium"],
+  ["high", "high"],
+  ["xhigh", "xhigh"],
+  ["max", "max"],
+] as const;
+type CatalogReasoningEffort = (typeof AUROUTER_REASONING_EFFORT_LEVELS)[number][0];
+
+type CatalogRoute = {
+  endpoint?: string;
+  path: string;
+  requestFormat: string;
+  methods: string[];
+};
+
+type CatalogProvider = {
+  id: string;
+  displayName: string;
+  openaiCompatible: boolean;
+  nativeBaseUrl: string;
+  routes: CatalogRoute[];
+  models: unknown[];
+  hostedWebSearchModels: Set<string>;
+  httpOffers: AuroRouterCapabilityOffer[];
+  offersDeclared: boolean;
+  declaration: Record<string, unknown>;
+  uniqueProvider: boolean;
+};
+
+type RouteMetadata = {
+  api: NonNullable<ModelDefinitionConfig["api"]>;
+  baseUrl: string;
+  upstreamModel?: string;
+  serviceTiers?: string[];
+  permittedServiceTiers?: string[];
+  hostedWebSearch?: true;
+  openCode?: ReturnType<typeof selectOpenCodeProxyOffer>;
+};
+
+export function normalizeAuroRouterReasoningEfforts(
+  value: unknown,
+): CatalogReasoningEffort[] | undefined {
+  if (!Array.isArray(value) || value.length > AUROUTER_REASONING_EFFORT_LEVELS.length) {
+    return undefined;
+  }
+  const advertised = new Set(value);
+  const efforts = AUROUTER_REASONING_EFFORT_LEVELS.filter(([effort]) =>
+    advertised.has(effort),
+  ).map(([effort]) => effort);
+  return efforts.length > 0 ? efforts : undefined;
+}
+
+function readCatalogRows(body: unknown, baseUrl: string): readonly unknown[] {
+  const catalog = asOptionalRecord(body);
+  const providers = catalog?.providers;
+  if (!Array.isArray(providers)) {
+    throw new Error("AuroRouter catalog response must contain providers[]");
+  }
+  const offers =
+    catalog?.version === "aurorouter.client-catalog.v1"
+      ? readAuroRouterCapabilityOffers(body, baseUrl)
+      : [];
+  return providers.map((provider) => {
+    const id = normalizeOptionalString(asOptionalRecord(provider)?.id);
+    return {
+      provider,
+      offersDeclared: Object.hasOwn(asOptionalRecord(provider) ?? {}, "offers"),
+      uniqueProvider:
+        providers.filter((value) => normalizeOptionalString(asOptionalRecord(value)?.id) === id)
+          .length === 1,
+      httpOffers: offers.filter((offer) => offer.providerId === id),
+    };
+  });
+}
+
+function parseCatalogRoute(value: unknown): CatalogRoute | undefined {
+  const row = asOptionalRecord(value);
+  const path = normalizeOptionalString(row?.path);
+  const requestFormat = normalizeOptionalString(row?.requestFormat);
+  if (!path || !requestFormat) {
+    return undefined;
+  }
+  return {
+    endpoint: normalizeOptionalString(row?.endpoint),
+    path,
+    requestFormat,
+    methods: normalizeTrimmedStringList(row?.methods).map((method) => method.toUpperCase()),
+  };
+}
+
+function parseCatalogInput(
+  value: unknown,
+  api?: ModelDefinitionConfig["api"],
+): ModelDefinitionConfig["input"] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.length > 5 ||
+    !value.every((modality) => ["text", "image", "audio", "video", "json"].includes(modality))
+  ) {
+    return ["text"];
+  }
+  const input = value.filter(
+    (modality): modality is "text" | "image" | "audio" =>
+      modality === "text" ||
+      modality === "image" ||
+      (api === "openai-responses" && modality === "audio"),
+  );
+  return input.length > 0 ? input : ["text"];
+}
+
+function parseCatalogProvider(value: unknown): CatalogProvider | undefined {
+  // SAFETY: readCatalogRows constructs every cached row with its parsed HTTP-offer array.
+  const envelope = value as {
+    provider: unknown;
+    httpOffers: AuroRouterCapabilityOffer[];
+    offersDeclared: boolean;
+    uniqueProvider: boolean;
+  };
+  const row = asOptionalRecord(envelope.provider);
+  const id = normalizeOptionalString(row?.id);
+  const nativeBaseUrl = normalizeOptionalString(row?.nativeBaseUrl);
+  const isFusion = id === "aurorouter" && nativeBaseUrl === "/v1" && row?.openaiCompatible === true;
+  if (!row || !id || !nativeBaseUrl || (!nativeBaseUrl.startsWith("/v1/native/") && !isFusion)) {
+    return undefined;
+  }
+  const models = Array.isArray(row?.models) ? row.models : [];
+  const fusionGranted =
+    isFusion &&
+    row?.allowed === true &&
+    row.executable === true &&
+    Array.isArray(row.offers) &&
+    row.offers.some((offerValue) => {
+      const offer = asOptionalRecord(offerValue);
+      return (
+        offer?.modelId === "aurorouter/fusion" &&
+        offer.endpoint === "chat_completions" &&
+        offer.transport === "http" &&
+        offer.routeKind === "unified" &&
+        offer.route === "/v1/chat/completions" &&
+        offer.eligible === true
+      );
+    });
+  return {
+    id,
+    displayName: normalizeOptionalString(row?.displayName) ?? id,
+    openaiCompatible: row?.openaiCompatible === true,
+    nativeBaseUrl,
+    httpOffers: envelope.httpOffers,
+    offersDeclared: envelope.offersDeclared,
+    declaration: row,
+    uniqueProvider: envelope.uniqueProvider,
+    routes: Array.isArray(row?.routes)
+      ? row.routes.map(parseCatalogRoute).filter((route): route is CatalogRoute => Boolean(route))
+      : [],
+    models: isFusion
+      ? models.filter((modelValue) => {
+          const model = asOptionalRecord(modelValue);
+          return (
+            fusionGranted &&
+            model?.id === "aurorouter/fusion" &&
+            model.upstream === "aurorouter/fusion" &&
+            Array.isArray(model.capabilities) &&
+            model.capabilities.length === 1 &&
+            model.capabilities[0] === "llm.chat"
+          );
+        })
+      : models,
+    hostedWebSearchModels: new Set(
+      (Array.isArray(row?.offers) ? row.offers : []).flatMap((offerValue) => {
+        const offer = asOptionalRecord(offerValue);
+        const admission = asOptionalRecord(offer?.hostedToolAdmission);
+        return offer?.endpoint === "responses" &&
+          offer.transport === "http" &&
+          offer.routeKind === "unified" &&
+          offer.route === "/v1/responses" &&
+          offer.eligible === true &&
+          typeof offer.modelId === "string" &&
+          admission?.version === "aurorouter.hosted-tool-admission.v1" &&
+          admission.web_search === "admitted"
+          ? [offer.modelId]
+          : [];
+      }),
+    ),
+  };
+}
+
+type ResolveNativeModelFacts = Awaited<ReturnType<typeof loadBundledModelIdentityFactsResolver>>;
+
+const NATIVE_MODEL_FACT_PROVIDERS = new Set(["openai", "anthropic", "cohere"]);
+const BUNDLED_CATALOG_PROVIDER_IDS = new Map([["google-gemini", "google"]]);
+
+function microsPerMillionToCost(value: number | undefined): number {
+  return value === undefined ? 0 : value / 1_000_000;
+}
+
+function buildRoutedModel(
+  rootUrl: string,
+  provider: CatalogProvider,
+  value: unknown,
+  resolveNativeModelFacts: ResolveNativeModelFacts,
+): ModelDefinitionConfig | undefined {
+  const row = asOptionalRecord(value);
+  const id = normalizeOptionalString(row?.id);
+  const upstream = normalizeOptionalString(row?.upstream);
+  if (!id || !upstream) {
+    return undefined;
+  }
+  const capabilities = normalizeTrimmedStringList(row?.capabilities);
+  const supportedReasoningEfforts = normalizeAuroRouterReasoningEfforts(
+    row?.supportedReasoningEfforts,
+  );
+  const pricing = asOptionalRecord(row?.pricing);
+  const native = asOptionalRecord(row?.nativeCapabilities);
+  const responses = asOptionalRecord(asOptionalRecord(native?.endpoints)?.responses);
+  const supportsHostedWebSearch =
+    native?.version === "aurorouter.native-capabilities.v1" &&
+    Array.isArray(responses?.hostedTools) &&
+    responses.hostedTools.every((tool) => typeof tool === "string") &&
+    responses.hostedTools.includes("web_search");
+  let api: NonNullable<ModelDefinitionConfig["api"]>;
+  let baseUrl: string;
+  let upstreamModel: string | undefined;
+  let endpoint: string | undefined;
+  const isOpenCode = provider.id === "opencode" || provider.id === "opencode-go";
+  const openCode = isOpenCode
+    ? selectOpenCodeProxyOffer(provider.id, id, upstream, capabilities, provider.httpOffers)
+    : undefined;
+  if (isOpenCode && !openCode) {
+    return undefined;
+  }
+
+  if (
+    provider.id === "xai" &&
+    capabilities.includes("llm.responses") &&
+    !provider.httpOffers.some(
+      (offer) =>
+        offer.routeKind === "unified" &&
+        offer.model?.id === id &&
+        offer.requestFormat === "openai.responses" &&
+        offer.responseFormat === "openai.responses" &&
+        offer.methods.includes("POST"),
+    )
+  ) {
+    return undefined;
+  }
+
+  const cohereChat =
+    provider.id === "cohere" && capabilities.includes("llm.chat")
+      ? provider.httpOffers.find(
+          (offer) =>
+            offer.routeKind === "native" &&
+            offer.model?.id === id &&
+            offer.requestFormat === "openai.chat_completions" &&
+            offer.responseFormat === "openai.chat_completions" &&
+            offer.methods.includes("POST") &&
+            offer.url.endsWith("/chat/completions"),
+        )
+      : undefined;
+  if (openCode) {
+    api = openCode.api;
+    endpoint = openCode.endpoint;
+    baseUrl = openCode.baseUrl;
+    upstreamModel = openCode.routeKind === "native" ? upstream : undefined;
+  } else if (provider.id === "aws-bedrock") {
+    const converse = selectConverseOffer(provider.httpOffers, id, upstream);
+    if (!converse) {
+      return undefined;
+    }
+    api = "bedrock-converse-stream";
+    endpoint = converse.endpoint;
+    baseUrl = converseBaseUrl(converse);
+    upstreamModel = upstream;
+  } else if (
+    provider.id === "vercel-ai-gateway" &&
+    id === "vercel-ai-gateway/anthropic/claude-sonnet-4.6"
+  ) {
+    const messages =
+      upstream === "anthropic/claude-sonnet-4.6" &&
+      capabilities.includes("llm.messages") &&
+      provider.httpOffers.find(
+        (offer) =>
+          offer.routeKind === "native" &&
+          offer.endpoint === "messages" &&
+          offer.model?.id === id &&
+          offer.model.upstream === upstream &&
+          offer.requestFormat === "anthropic.messages" &&
+          offer.responseFormat === "anthropic.messages" &&
+          offer.methods.includes("POST") &&
+          offer.url === `${rootUrl}/v1/native/vercel-ai-gateway/v1/messages`,
+      );
+    if (!messages) {
+      return undefined;
+    }
+    api = "anthropic-messages";
+    endpoint = messages.endpoint;
+    baseUrl = messages.url.slice(0, -"/v1/messages".length);
+    upstreamModel = upstream;
+  } else if (cohereChat) {
+    api = "openai-completions";
+    endpoint = cohereChat.endpoint;
+    baseUrl = cohereChat.url.slice(0, -"/chat/completions".length);
+    upstreamModel = upstream;
+  } else if (provider.id === "cohere") {
+    return undefined;
+  } else if (provider.openaiCompatible && capabilities.includes("llm.responses")) {
+    api = "openai-responses";
+    endpoint = "responses";
+    baseUrl = `${rootUrl}/v1`;
+  } else if (provider.openaiCompatible && capabilities.includes("llm.chat")) {
+    api = "openai-completions";
+    endpoint = "chat_completions";
+    baseUrl = `${rootUrl}/v1`;
+  } else if (
+    capabilities.includes("llm.messages") &&
+    provider.routes.some(
+      (route) => route.methods.includes("POST") && route.requestFormat === "anthropic.messages",
+    )
+  ) {
+    api = "anthropic-messages";
+    if (
+      (Object.hasOwn(provider.declaration, "allowed") && provider.declaration.allowed !== true) ||
+      (Object.hasOwn(provider.declaration, "executable") &&
+        provider.declaration.executable !== true) ||
+      !provider.uniqueProvider
+    ) {
+      return undefined;
+    }
+    if (provider.offersDeclared) {
+      const candidates = provider.httpOffers.filter(
+        (offer) =>
+          offer.providerId === provider.id &&
+          offer.routeKind === "native" &&
+          offer.model?.id === id &&
+          offer.model.upstream === upstream &&
+          offer.requestFormat === "anthropic.messages" &&
+          offer.responseFormat === "anthropic.messages" &&
+          offer.methods.includes("POST") &&
+          offer.url.endsWith("/v1/messages"),
+      );
+      const messages = candidates[0];
+      if (
+        candidates.length !== 1 ||
+        !messages ||
+        provider.models.filter(
+          (model) => normalizeOptionalString(asOptionalRecord(model)?.id) === id,
+        ).length !== 1 ||
+        !Array.isArray(provider.declaration.routes) ||
+        provider.declaration.routes.filter(
+          (route) => asOptionalRecord(route)?.endpoint === messages.endpoint,
+        ).length !== 1 ||
+        !Array.isArray(provider.declaration.offers) ||
+        provider.declaration.offers.filter((offerValue) => {
+          const offer = asOptionalRecord(offerValue);
+          return (
+            offer?.modelId === id &&
+            offer.endpoint === messages.endpoint &&
+            offer.routeKind === "native"
+          );
+        }).length !== 1
+      ) {
+        return undefined;
+      }
+      endpoint = messages.endpoint;
+      baseUrl = messages.url.slice(0, -"/v1/messages".length);
+    } else {
+      const legacyRoute = provider.routes.find(
+        (route) =>
+          route.methods.includes("POST") &&
+          route.requestFormat === "anthropic.messages" &&
+          route.path.endsWith("/v1/messages"),
+      );
+      if (!legacyRoute) {
+        return undefined;
+      }
+      endpoint = legacyRoute.endpoint;
+      baseUrl = `${rootUrl}${provider.nativeBaseUrl}`;
+    }
+    upstreamModel = upstream;
+  } else {
+    const googleRoute =
+      capabilities.includes("llm.stream") &&
+      provider.routes.find(
+        (route) =>
+          route.methods.includes("POST") &&
+          route.requestFormat === "google.generate_content" &&
+          route.path.includes(":streamGenerateContent"),
+      );
+    const modelPathIndex = googleRoute ? googleRoute.path.indexOf("/models/${model}") : -1;
+    if (!googleRoute || modelPathIndex <= 0) {
+      return undefined;
+    }
+    api = "google-generative-ai";
+    endpoint = googleRoute.endpoint;
+    baseUrl = `${rootUrl}${provider.nativeBaseUrl}${googleRoute.path.slice(0, modelPathIndex)}`;
+    upstreamModel = upstream;
+  }
+
+  const endpointFacts =
+    native?.version === "aurorouter.native-capabilities.v1" && endpoint
+      ? asOptionalRecord(asOptionalRecord(native.endpoints)?.[endpoint])
+      : undefined;
+  const endpointMaxTokens = asPositiveSafeInteger(endpointFacts?.maxOutputTokens);
+  const pricingMaxTokens = asPositiveSafeInteger(pricing?.defaultMaxOutputTokens);
+
+  const providerPrefix = `${provider.id}/`;
+  const modelLabel = id.startsWith(providerPrefix) ? id.slice(providerPrefix.length) : id;
+  let thinkingLevelMap: ModelDefinitionConfig["thinkingLevelMap"];
+  let thinkingLevels: string[] | undefined;
+  if (supportedReasoningEfforts) {
+    thinkingLevelMap = {};
+    const supported = new Set(supportedReasoningEfforts);
+    for (const [effort, level] of AUROUTER_REASONING_EFFORT_LEVELS) {
+      thinkingLevelMap[level] = supported.has(effort) ? effort : null;
+    }
+    if (
+      provider.id === "openai" &&
+      api === "openai-responses" &&
+      asOptionalRecord(asOptionalRecord(row?.requestParameters)?.responses)
+        ?.persistentReasoningDeadline === "24h"
+    ) {
+      thinkingLevels = Object.entries(thinkingLevelMap).flatMap(([level, effort]) =>
+        effort ? [level] : [],
+      );
+      thinkingLevels.push("persistent");
+    }
+  }
+  const permittedTiers =
+    provider.id === "openai" && api === "openai-responses"
+      ? provider.httpOffers.find(
+          (offer) =>
+            offer.model?.id === id &&
+            offer.routeKind === "unified" &&
+            offer.endpoint === endpoint &&
+            offer.requestFormat === "openai.responses" &&
+            offer.methods.includes("POST"),
+        )?.permittedServiceTiers
+      : undefined;
+  const serviceTiers = Array.isArray(pricing?.serviceTiers)
+    ? normalizeTrimmedStringList(pricing.serviceTiers.map((tier) => asOptionalRecord(tier)?.id))
+    : undefined;
+  const identityFacts = resolveNativeModelFacts({
+    provider: BUNDLED_CATALOG_PROVIDER_IDS.get(provider.id) ?? provider.id,
+    api,
+    modelId: upstream,
+  });
+  const nativeFacts = NATIVE_MODEL_FACT_PROVIDERS.has(provider.id) ? identityFacts : undefined;
+  const compat = {
+    ...nativeFacts?.compat,
+    ...(thinkingLevels ? { thinkingLevels } : {}),
+    ...(provider.id === "mistral" && api === "openai-completions"
+      ? { ...MISTRAL_MODEL_TRANSPORT_PATCH, supportsReasoningEffort: false }
+      : {}),
+    ...(provider.id === "xai"
+      ? { ...XAI_TOOL_MODEL_COMPAT, supportsReasoningEffort: Boolean(supportedReasoningEfforts) }
+      : {}),
+    ...(supportedReasoningEfforts
+      ? { supportsReasoningEffort: true, supportedReasoningEfforts }
+      : {}),
+  };
+
+  return {
+    id,
+    name: normalizeOptionalString(row?.displayName) ?? `${provider.displayName} · ${modelLabel}`,
+    api,
+    baseUrl,
+    inference: {
+      ...(provider.id === "openai" && id === "openai/gpt-6-luna" && api === "openai-responses"
+        ? decisionCapabilities
+        : {}),
+      chat: true,
+    },
+    reasoning: supportedReasoningEfforts !== undefined || identityFacts?.reasoning === true,
+    ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+    ...(Object.keys(compat).length > 0 ? { compat } : {}),
+    ...(nativeFacts?.mediaInput ? { mediaInput: nativeFacts.mediaInput } : {}),
+    ...(identityFacts?.family ? { family: identityFacts.family } : {}),
+    input: parseCatalogInput(endpointFacts?.input, api) ??
+      parseCatalogInput(row?.input) ??
+      identityFacts?.input ?? ["text"],
+    cost: pricing
+      ? {
+          input: microsPerMillionToCost(
+            asFiniteNumberInRange(pricing.inputMicrosPerMillion, { min: 0 }),
+          ),
+          output: microsPerMillionToCost(
+            asFiniteNumberInRange(pricing.outputMicrosPerMillion, { min: 0 }),
+          ),
+          cacheRead: microsPerMillionToCost(
+            asFiniteNumberInRange(pricing.cachedInputMicrosPerMillion, { min: 0 }),
+          ),
+          cacheWrite: microsPerMillionToCost(
+            asFiniteNumberInRange(pricing.cacheWrite5mInputMicrosPerMillion, { min: 0 }) ??
+              asFiniteNumberInRange(pricing.cacheWrite1hInputMicrosPerMillion, { min: 0 }),
+          ),
+        }
+      : DEFAULT_COST,
+    contextWindow:
+      asPositiveSafeInteger(endpointFacts?.contextWindow) ??
+      asPositiveSafeInteger(pricing?.maxInputTokens) ??
+      DEFAULT_CONTEXT_WINDOW,
+    ...(asPositiveSafeInteger(endpointFacts?.contextTokens)
+      ? { contextTokens: asPositiveSafeInteger(endpointFacts?.contextTokens) }
+      : {}),
+    maxTokens:
+      endpointMaxTokens && pricingMaxTokens
+        ? Math.min(endpointMaxTokens, pricingMaxTokens)
+        : (endpointMaxTokens ?? pricingMaxTokens ?? DEFAULT_MAX_TOKENS),
+    params: {
+      ...(thinkingLevels ? { persistentReasoning: { api, baseUrl, deadline: "24h" } } : {}),
+      [ROUTE_METADATA_KEY]: {
+        api,
+        baseUrl,
+        ...(openCode ? { openCode } : {}),
+        ...(upstreamModel ? { upstreamModel } : {}),
+        ...(provider.id === "openai" &&
+        api === "openai-responses" &&
+        supportsHostedWebSearch &&
+        provider.hostedWebSearchModels.has(id)
+          ? { hostedWebSearch: true }
+          : {}),
+        ...(permittedTiers ? { permittedServiceTiers: permittedTiers } : {}),
+        ...(provider.id === "openai" && api === "openai-responses" && serviceTiers?.length
+          ? { serviceTiers }
+          : {}),
+      } satisfies RouteMetadata,
+    },
+  };
+}
+
+export async function buildAuroRouterProviderConfig(params: {
+  apiKey: string;
+  discoveryApiKey?: string;
+  baseUrl?: string;
+  requestedModelId?: string;
+  requestedModelApi?: ProviderRuntimeModel["api"];
+}): Promise<ModelProviderConfig & { api: "openai-responses"; baseUrl: string }> {
+  const rootUrl = normalizeAuroRouterRootUrl(params.baseUrl);
+  const rows = await getCachedLiveProviderModelRows({
+    providerId: PROVIDER_ID,
+    endpoint: `${rootUrl}/v1/catalog`,
+    apiKey: params.apiKey,
+    discoveryApiKey: params.discoveryApiKey,
+    readRows: (body) => readCatalogRows(body, `${rootUrl}/v1`),
+    ttlMs: CATALOG_CACHE_TTL_MS,
+    auditContext: "aurorouter-model-discovery",
+  });
+  const providers = rows
+    .map(parseCatalogProvider)
+    .filter((provider): provider is CatalogProvider => Boolean(provider));
+  const apiKey = params.apiKey;
+  const resolveNativeModelFacts = await loadBundledModelIdentityFactsResolver();
+  const models = new Map<string, ModelDefinitionConfig>();
+  for (const provider of providers) {
+    for (const model of provider.models) {
+      const routed = buildRoutedModel(rootUrl, provider, model, resolveNativeModelFacts);
+      if (!routed || models.has(routed.id)) {
+        continue;
+      }
+      models.set(routed.id, routed);
+    }
+  }
+  const requestedModelId = params.requestedModelId;
+  if (
+    requestedModelId &&
+    !models.has(requestedModelId) &&
+    (params.requestedModelApi === "anthropic-messages" ||
+      rows.some((value) => {
+        const provider = asOptionalRecord(asOptionalRecord(value)?.provider);
+        if (!provider) {
+          return false;
+        }
+        const declaredModels = Array.isArray(provider.models) ? provider.models : [];
+        const routes = Array.isArray(provider.routes) ? provider.routes : [];
+        return (
+          (requestedModelId.startsWith(`${normalizeOptionalString(provider.id)}/`) ||
+            declaredModels.some((model) => asOptionalRecord(model)?.id === requestedModelId)) &&
+          (routes.some(
+            (route) => asOptionalRecord(route)?.requestFormat === "anthropic.messages",
+          ) ||
+            declaredModels.some((model) => {
+              const row = asOptionalRecord(model);
+              return (
+                row?.id === requestedModelId &&
+                normalizeTrimmedStringList(row.capabilities).includes("llm.messages")
+              );
+            }))
+        );
+      }))
+  ) {
+    const poolUnavailable = providers.some(
+      ({ declaration, uniqueProvider, models: declaredModels }) =>
+        uniqueProvider &&
+        declaration.allowed === true &&
+        declaredModels.some((row) => asOptionalRecord(row)?.id === requestedModelId) &&
+        Array.isArray(declaration.offers) &&
+        declaration.offers.some((value) => {
+          const offer = asOptionalRecord(value);
+          return (
+            offer?.modelId === requestedModelId &&
+            offer.endpoint === "messages" &&
+            offer.transport === "http" &&
+            offer.eligible === false &&
+            offer.reasonCode === AUROUTER_POOL_UNAVAILABLE_CODE
+          );
+        }),
+    );
+    if (poolUnavailable) {
+      throw new AuroRouterCatalogRefusal(
+        `AuroRouter cannot serve ${requestedModelId} right now: its upstream grant pool is unavailable.`,
+        AUROUTER_POOL_UNAVAILABLE_CODE,
+      );
+    }
+    throw new AuroRouterCatalogRefusal(
+      `AuroRouter catalog does not offer ${requestedModelId} to this key. Choose a model it offers (aurotrone models list --provider aurorouter), or ask your AuroRouter admin to grant this one.`,
+      AUROUTER_MODEL_NOT_OFFERED_CODE,
+    );
+  }
+  return {
+    baseUrl: `${rootUrl}/v1`,
+    api: "openai-responses",
+    apiKey,
+    models: [...models.values()].toSorted((left, right) => left.id.localeCompare(right.id)),
+  };
+}
+
+function readRouteMetadata(params: ProviderRuntimeModel["params"]): RouteMetadata | undefined {
+  const row = asOptionalRecord(params?.[ROUTE_METADATA_KEY]);
+  const baseUrl = normalizeOptionalString(row?.baseUrl);
+  const api = normalizeOptionalString(row?.api);
+  if (
+    !baseUrl ||
+    (api !== "openai-responses" &&
+      api !== "openai-completions" &&
+      api !== "anthropic-messages" &&
+      api !== "google-generative-ai" &&
+      api !== "bedrock-converse-stream")
+  ) {
+    return undefined;
+  }
+  const upstreamModel = normalizeOptionalString(row?.upstreamModel);
+  return {
+    api,
+    baseUrl,
+    ...(upstreamModel ? { upstreamModel } : {}),
+  };
+}
+
+function stripRouteMetadata(
+  params: ProviderRuntimeModel["params"],
+): ProviderRuntimeModel["params"] {
+  if (!params || !(ROUTE_METADATA_KEY in params)) {
+    return params;
+  }
+  const { [ROUTE_METADATA_KEY]: _routeMetadata, ...remaining } = params;
+  return Object.keys(remaining).length > 0 ? remaining : undefined;
+}
+
+export function normalizeAuroRouterResolvedModel(
+  model: ProviderRuntimeModel,
+): ProviderRuntimeModel | undefined {
+  const route = readRouteMetadata(model.params);
+  if (!route) {
+    return undefined;
+  }
+  return {
+    ...model,
+    api: route.api,
+    baseUrl: route.baseUrl,
+  };
+}
+
+export function prepareAuroRouterRequestModel(model: ProviderRuntimeModel): ProviderRuntimeModel {
+  const prepared =
+    model.api === "openai-responses"
+      ? {
+          ...model,
+          compat: {
+            ...model.compat,
+            retryOnServiceTierNotAllowed: true,
+            ...(model.id.startsWith("openai/") && model.compat?.supportsStrictMode === undefined
+              ? { supportsStrictMode: true }
+              : {}),
+          },
+        }
+      : model;
+  const route = readRouteMetadata(prepared.params);
+  if (!route) {
+    return prepared;
+  }
+  return {
+    ...prepared,
+    params: stripRouteMetadata(prepared.params),
+    ...(route.upstreamModel && route.upstreamModel !== model.id ? { id: route.upstreamModel } : {}),
+  };
+}

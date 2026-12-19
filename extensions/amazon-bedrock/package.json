@@ -1,0 +1,42 @@
+{
+  "name": "@aurotrone/amazon-bedrock-provider",
+  "version": "2026.12.15",
+  "description": "Aurotrone Amazon Bedrock provider plugin with model discovery, embeddings, and guardrail support.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-bedrock": "3.1161.0",
+    "@aws-sdk/client-bedrock-runtime": "3.1161.0",
+    "@aws-sdk/credential-provider-node": "3.972.92",
+    "@smithy/node-http-handler": "4.14.1",
+    "@smithy/types": "4.19.0"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/amazon-bedrock-provider",
+      "npmSpec": "@aurotrone/amazon-bedrock-provider",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.5.12-beta.1"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15",
+      "bundledDist": false
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

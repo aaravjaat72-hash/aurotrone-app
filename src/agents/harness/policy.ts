@@ -1,0 +1,63 @@
+import type { AurotroneConfig } from "../../config/types.aurotrone.js";
+import type { ProviderRouteOverridePresence } from "../../plugin-sdk/provider-model-types.js";
+import {
+  AUTO_AGENT_RUNTIME_ID,
+  type EmbeddedAgentRuntime,
+  normalizeOptionalAgentRuntimeId,
+} from "../agent-runtime-id.js";
+import {
+  resolveModelRuntimePolicy,
+  type AgentRuntimePolicyScope,
+} from "../model-runtime-policy.js";
+import { resolveOpenAIImplicitAgentRuntime } from "../openai-routing.js";
+
+export type AgentHarnessPolicy = {
+  runtime: EmbeddedAgentRuntime;
+  runtimeSource?: "model" | "provider" | "implicit";
+  forcedByEnvironment?: true;
+};
+
+export function resolveAgentHarnessPolicy(
+  params: {
+    provider?: string;
+    modelId?: string;
+    modelApi?: string | null;
+    modelBaseUrl?: unknown;
+    requestTransportOverrides?: ProviderRouteOverridePresence;
+    config?: AurotroneConfig;
+    env?: NodeJS.ProcessEnv;
+    resolveOpenAIProviderRoutes?: Parameters<typeof resolveOpenAIImplicitAgentRuntime>[1];
+  } & AgentRuntimePolicyScope,
+  configured = resolveModelRuntimePolicy(params),
+): AgentHarnessPolicy {
+  if (params.config?.cloudWorkers?.requiredProfile) {
+    return { runtime: "aurotrone", runtimeSource: "implicit" };
+  }
+  const configuredRuntime = normalizeOptionalAgentRuntimeId(configured.policy?.id);
+  const runtime =
+    configuredRuntime && configuredRuntime !== "default"
+      ? configuredRuntime
+      : AUTO_AGENT_RUNTIME_ID;
+  const runtimeSource =
+    runtime === AUTO_AGENT_RUNTIME_ID ? "implicit" : (configured.source ?? "implicit");
+  if (runtime !== "auto") {
+    return {
+      runtime,
+      runtimeSource,
+      ...(configured.forcedByEnvironment ? { forcedByEnvironment: true } : {}),
+    };
+  }
+  const openAIImplicitRuntime = resolveOpenAIImplicitAgentRuntime(
+    {
+      ...params,
+      runtimePolicy: configured,
+      api: params.modelApi,
+      baseUrl: params.modelBaseUrl,
+    },
+    params.resolveOpenAIProviderRoutes,
+  );
+  return {
+    runtime: openAIImplicitRuntime || runtime,
+    runtimeSource,
+  };
+}

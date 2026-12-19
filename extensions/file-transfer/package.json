@@ -1,0 +1,25 @@
+{
+  "name": "@aurotrone/file-transfer",
+  "version": "2026.12.15",
+  "description": "Aurotrone file transfer plugin (file_fetch, dir_list, dir_fetch, file_write)",
+  "type": "module",
+  "dependencies": {
+    "@aurotrone/fs-safe": "workspace:*",
+    "minimatch": "10.2.6",
+    "typebox": "1.4.5"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "build": {
+      "workerEntries": [
+        "./src/node-host/dir-fetch-archive.worker.ts",
+        "./src/node-host/dir-list.worker.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "aurotrone",
+  "categories": ["agent-orchestration"],
+  "activation": {
+    "onStartup": true
+  },
+  "name": "Aurotrone",
+  "description": "Aurotrone workflow tool plugin for typed pipelines and resumable approvals.",
+  "catalog": { "featured": true, "order": 50, "sidebar": true },
+  "contracts": {
+    "tools": ["aurotrone"]
+  },
+  "toolMetadata": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "recommendedPrompts": [
+    "Check whether Aurotrone is ready for a repeatable workflow.",
+    "Design a small Aurotrone workflow with approval checkpoints before running it."
+  ]
+}

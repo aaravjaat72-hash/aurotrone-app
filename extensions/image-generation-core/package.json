@@ -1,0 +1,10 @@
+{
+  "name": "@aurotrone/image-generation-core",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone image generation runtime package",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  }
+}

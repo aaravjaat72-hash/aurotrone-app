@@ -1,0 +1,332 @@
+{
+  "extends": "../tsconfig.package-boundary.base.json",
+  "compilerOptions": {
+    "paths": {
+      "aurotrone/plugin-sdk/*": [
+        "../../packages/plugin-sdk/dist/src/plugin-sdk/*.d.ts"
+      ],
+      "@aurotrone/qa-channel/api.js": [
+        "../../.artifacts/extension-package-boundary/plugins/qa-channel/api.d.ts"
+      ],
+      "@aurotrone/memory-core/api.js": [
+        "../../.artifacts/extension-package-boundary/plugins/memory-core/api.d.ts"
+      ],
+      "@aurotrone/memory-core/session-search-visibility-api.js": [
+        "../../.artifacts/extension-package-boundary/plugins/memory-core/session-search-visibility-api.d.ts"
+      ],
+      "@aurotrone/ai": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/index.d.ts"
+      ],
+      "@aurotrone/ai/diagnostics": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/utils/diagnostics.d.ts"
+      ],
+      "@aurotrone/ai/event-stream": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/utils/event-stream.d.ts"
+      ],
+      "@aurotrone/ai/provider-types": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/provider-types.d.ts"
+      ],
+      "@aurotrone/ai/providers": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/providers.d.ts"
+      ],
+      "@aurotrone/ai/transports": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/transports.d.ts"
+      ],
+      "@aurotrone/ai/types": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/types.d.ts"
+      ],
+      "@aurotrone/ai/validation": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/validation.d.ts"
+      ],
+      "@aurotrone/ai/internal/anthropic": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/anthropic.d.ts"
+      ],
+      "@aurotrone/ai/internal/google": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/google.d.ts"
+      ],
+      "@aurotrone/ai/internal/openai": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/openai.d.ts"
+      ],
+      "@aurotrone/ai/internal/retry-after": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/retry-after.d.ts"
+      ],
+      "@aurotrone/ai/internal/runtime": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/runtime.d.ts"
+      ],
+      "@aurotrone/ai/internal/shared": [
+        "../../packages/plugin-sdk/dist/packages/ai/src/internal/shared.d.ts"
+      ],
+      "@aurotrone/llm-core": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/index.d.ts"
+      ],
+      "@aurotrone/llm-core/diagnostics": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/utils/diagnostics.d.ts"
+      ],
+      "@aurotrone/llm-core/event-stream": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/utils/event-stream.d.ts"
+      ],
+      "@aurotrone/llm-core/types": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/types.d.ts"
+      ],
+      "@aurotrone/llm-core/validation": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/validation.d.ts"
+      ],
+      "@aurotrone/llm-core/*": [
+        "../../packages/plugin-sdk/dist/packages/llm-core/src/*.d.ts"
+      ],
+      "@aurotrone/gateway-protocol": [
+        "../../packages/plugin-sdk/dist/packages/gateway-protocol/src/index.d.ts"
+      ],
+      "@aurotrone/gateway-protocol/*": [
+        "../../packages/plugin-sdk/dist/packages/gateway-protocol/src/*.d.ts"
+      ],
+      "@aurotrone/model-catalog-core": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/index.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/configured-model-refs": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/configured-model-refs.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/model-catalog-refs": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/model-catalog-refs.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/model-catalog-normalize": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/model-catalog-normalize.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/model-catalog-types": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/model-catalog-types.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/provider-id": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/provider-id.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/provider-model-id-normalization": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/provider-model-id-normalization.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/provider-model-id-normalize": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/provider-model-id-normalize.d.ts"
+      ],
+      "@aurotrone/model-catalog-core/*": [
+        "../../packages/plugin-sdk/dist/packages/model-catalog-core/src/*.d.ts"
+      ],
+      "@aurotrone/markdown-core": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/index.d.ts"
+      ],
+      "@aurotrone/markdown-core/code-spans": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/code-spans.d.ts"
+      ],
+      "@aurotrone/markdown-core/fences": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/fences.d.ts"
+      ],
+      "@aurotrone/markdown-core/frontmatter": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/frontmatter.d.ts"
+      ],
+      "@aurotrone/markdown-core/ir": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/ir.d.ts"
+      ],
+      "@aurotrone/markdown-core/render": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/render.d.ts"
+      ],
+      "@aurotrone/markdown-core/render-aware-chunking": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/render-aware-chunking.d.ts"
+      ],
+      "@aurotrone/markdown-core/tables": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/tables.d.ts"
+      ],
+      "@aurotrone/markdown-core/types": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/types.d.ts"
+      ],
+      "@aurotrone/markdown-core/*": [
+        "../../packages/plugin-sdk/dist/packages/markdown-core/src/*.d.ts"
+      ],
+      "@aurotrone/media-generation-core": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/index.d.ts"
+      ],
+      "@aurotrone/media-generation-core/capability-model-ref": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/capability-model-ref.d.ts"
+      ],
+      "@aurotrone/media-generation-core/catalog": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/catalog.d.ts"
+      ],
+      "@aurotrone/media-generation-core/model-ref": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/model-ref.d.ts"
+      ],
+      "@aurotrone/media-generation-core/normalization": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/normalization.d.ts"
+      ],
+      "@aurotrone/media-generation-core/*": [
+        "../../packages/plugin-sdk/dist/packages/media-generation-core/src/*.d.ts"
+      ],
+      "@aurotrone/media-core": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/index.d.ts"
+      ],
+      "@aurotrone/media-core/attachment-classify": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/attachment-classify.d.ts"
+      ],
+      "@aurotrone/media-core/base64": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/base64.d.ts"
+      ],
+      "@aurotrone/media-core/constants": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/constants.d.ts"
+      ],
+      "@aurotrone/media-core/content-length": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/content-length.d.ts"
+      ],
+      "@aurotrone/media-core/file-name": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/file-name.d.ts"
+      ],
+      "@aurotrone/media-core/inbound-path-policy": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/inbound-path-policy.d.ts"
+      ],
+      "@aurotrone/media-core/inline-image-data-url": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/inline-image-data-url.d.ts"
+      ],
+      "@aurotrone/media-core/media-source-url": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/media-source-url.d.ts"
+      ],
+      "@aurotrone/media-core/mime": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/mime.d.ts"
+      ],
+      "@aurotrone/media-core/read-byte-stream-with-limit": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/read-byte-stream-with-limit.d.ts"
+      ],
+      "@aurotrone/media-core/*": [
+        "../../packages/plugin-sdk/dist/packages/media-core/src/*.d.ts"
+      ],
+      "@aurotrone/normalization-core/record-coerce": [
+        "../../packages/plugin-sdk/dist/packages/normalization-core/src/record-coerce.d.ts"
+      ],
+      "@aurotrone/normalization-core/string-coerce": [
+        "../../packages/plugin-sdk/dist/packages/normalization-core/src/string-coerce.d.ts"
+      ],
+      "@aurotrone/normalization-core/*": [
+        "../../packages/plugin-sdk/dist/packages/normalization-core/src/*.d.ts"
+      ],
+      "@aurotrone/retry": [
+        "../../packages/plugin-sdk/dist/packages/retry/src/index.d.ts"
+      ],
+      "@aurotrone/worker-runtime": [
+        "../../packages/plugin-sdk/dist/packages/worker-runtime/src/index.d.ts"
+      ],
+      "@aurotrone/worker-runtime/worker": [
+        "../../packages/plugin-sdk/dist/packages/worker-runtime/src/worker.d.ts"
+      ],
+      "@aurotrone/worker-runtime/lifecycle": [
+        "../../packages/plugin-sdk/dist/packages/worker-runtime/src/lifecycle.d.ts"
+      ],
+      "@aurotrone/workboard-contract": [
+        "../../packages/workboard-contract/src/index.ts"
+      ],
+      "@aurotrone/acp-core": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/index.d.ts"
+      ],
+      "@aurotrone/acp-core/meta": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/meta.d.ts"
+      ],
+      "@aurotrone/acp-core/session": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/session.d.ts"
+      ],
+      "@aurotrone/acp-core/session-interaction-mode": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/session-interaction-mode.d.ts"
+      ],
+      "@aurotrone/acp-core/session-lineage-meta": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/session-lineage-meta.d.ts"
+      ],
+      "@aurotrone/acp-core/types": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/types.d.ts"
+      ],
+      "@aurotrone/acp-core/runtime/error-text": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/runtime/error-text.d.ts"
+      ],
+      "@aurotrone/acp-core/runtime/errors": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/runtime/errors.d.ts"
+      ],
+      "@aurotrone/acp-core/runtime/session-identifiers": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/runtime/session-identifiers.d.ts"
+      ],
+      "@aurotrone/acp-core/runtime/session-identity": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/runtime/session-identity.d.ts"
+      ],
+      "@aurotrone/acp-core/runtime/types": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/runtime/types.d.ts"
+      ],
+      "@aurotrone/acp-core/*": [
+        "../../packages/plugin-sdk/dist/packages/acp-core/src/*.d.ts"
+      ],
+      "@aurotrone/terminal-core": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/index.d.ts"
+      ],
+      "@aurotrone/terminal-core/ansi": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/ansi.d.ts"
+      ],
+      "@aurotrone/terminal-core/decorative-emoji": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/decorative-emoji.d.ts"
+      ],
+      "@aurotrone/terminal-core/health-style": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/health-style.d.ts"
+      ],
+      "@aurotrone/terminal-core/links": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/links.d.ts"
+      ],
+      "@aurotrone/terminal-core/note": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/note.d.ts"
+      ],
+      "@aurotrone/terminal-core/osc-progress": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/osc-progress.d.ts"
+      ],
+      "@aurotrone/terminal-core/palette": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/palette.d.ts"
+      ],
+      "@aurotrone/terminal-core/progress-line": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/progress-line.d.ts"
+      ],
+      "@aurotrone/terminal-core/prompt-select-styled": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/prompt-select-styled.d.ts"
+      ],
+      "@aurotrone/terminal-core/prompt-select-styled-params": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/prompt-select-styled-params.d.ts"
+      ],
+      "@aurotrone/terminal-core/prompt-style": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/prompt-style.d.ts"
+      ],
+      "@aurotrone/terminal-core/restore": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/restore.d.ts"
+      ],
+      "@aurotrone/terminal-core/safe-text": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/safe-text.d.ts"
+      ],
+      "@aurotrone/terminal-core/stream-writer": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/stream-writer.d.ts"
+      ],
+      "@aurotrone/terminal-core/table": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/table.d.ts"
+      ],
+      "@aurotrone/terminal-core/terminal-link": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/terminal-link.d.ts"
+      ],
+      "@aurotrone/terminal-core/theme": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/theme.d.ts"
+      ],
+      "@aurotrone/terminal-core/*": [
+        "../../packages/plugin-sdk/dist/packages/terminal-core/src/*.d.ts"
+      ],
+      "@aurotrone/*.js": [
+        "../../packages/plugin-sdk/dist/extensions/*.d.ts",
+        "../*"
+      ],
+      "@aurotrone/*": [
+        "../*"
+      ],
+      "@aurotrone/plugin-sdk/*": [
+        "../../packages/plugin-sdk/dist/src/plugin-sdk/*.d.ts"
+      ],
+      "@aurotrone/anthropic-vertex/api.js": [
+        "./.boundary-stubs/anthropic-vertex-api.d.ts"
+      ],
+      "@aurotrone/ollama/api.js": [
+        "./.boundary-stubs/ollama-api.d.ts"
+      ],
+      "@aurotrone/ollama/runtime-api.js": [
+        "./.boundary-stubs/ollama-runtime-api.d.ts"
+      ]
+    }
+  }
+}

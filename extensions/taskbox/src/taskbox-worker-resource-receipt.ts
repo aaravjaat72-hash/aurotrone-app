@@ -1,0 +1,66 @@
+import { isDeepStrictEqual } from "node:util";
+import type { WorkerResourceReceipt } from "aurotrone/plugin-sdk/plugin-entry";
+import { isRecord } from "aurotrone/plugin-sdk/string-coerce-runtime";
+
+export function readTaskboxResourceReceipt(
+  value: Record<string, unknown>,
+): WorkerResourceReceipt | undefined {
+  if (value.provider !== "azure-sandbox") {
+    return undefined;
+  }
+  const labels = isRecord(value.labels) ? value.labels : {};
+  const fields = {
+    provider: value.provider,
+    resourceId: value.serverId,
+    slug: value.slug,
+    attempt: labels.taskbox_attempt,
+    fingerprint: labels.taskbox_fingerprint,
+  };
+  if (typeof value.id !== "string" || labels.taskbox_lease !== value.id) {
+    return undefined;
+  }
+  const identity: Record<string, string> = {};
+  for (const [key, field] of Object.entries(fields)) {
+    if (
+      typeof field !== "string" ||
+      !field.trim() ||
+      field !== field.trim() ||
+      field.length > 2048 ||
+      /\p{Cc}/u.test(field)
+    ) {
+      return undefined;
+    }
+    identity[key] = field;
+  }
+  return { version: 1, leaseId: value.id, identity };
+}
+
+export function assertTaskboxResourceReceipt(
+  expected: WorkerResourceReceipt,
+  observed: WorkerResourceReceipt | undefined,
+): void {
+  if (!observed || !isDeepStrictEqual(expected, observed)) {
+    throw new Error("Taskbox resource identity is unavailable or changed; replacement refused");
+  }
+}
+
+export function taskboxResourceIdentityArgs(receipt: WorkerResourceReceipt): string[] {
+  if (
+    receipt.version !== 1 ||
+    receipt.identity.provider !== "azure-sandbox" ||
+    !receipt.identity.resourceId ||
+    !receipt.identity.slug
+  ) {
+    throw new Error("Taskbox resource receipt is unsupported");
+  }
+  return [
+    "--expected-provider-lease-id",
+    receipt.leaseId,
+    "--expected-provider-attempt-lease-id",
+    receipt.leaseId,
+    "--expected-provider-slug",
+    receipt.identity.slug,
+    "--expected-provider-resource-id",
+    receipt.identity.resourceId,
+  ];
+}

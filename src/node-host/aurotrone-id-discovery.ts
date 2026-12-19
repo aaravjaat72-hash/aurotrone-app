@@ -1,0 +1,173 @@
+import { isRecord } from "@aurotrone/normalization-core/record-coerce";
+import {
+  assessFreshness,
+  descriptorEvidence,
+  DISCOVERY_ENDPOINTS,
+  DISCOVERY_SIGNATURE_HEADER,
+  parseAuroDescriptor,
+  parseStatement,
+  signDiscoveryRequest,
+  verifyBindingForPin,
+  type AuroPin,
+  type FreshnessState,
+  type IrohEndpointKey,
+  type SendNodeMailRequest,
+  type StatementSigner,
+} from "../../packages/aurotrone-id-protocol/src/index.js";
+import { readResponseWithLimit } from "../infra/http-body.js";
+import { fetchWithSsrFGuard } from "../infra/net/fetch-guard.js";
+import {
+  parseNodeHostAurotroneIdTarget,
+  parseNodeRelayUrl,
+  type NodeHostAurotroneIdTarget,
+} from "./aurotrone-id-target.js";
+
+export class AurotroneIdNodeRemovedError extends Error {
+  constructor() {
+    super("Aurotrone ID node access was removed or is not admitted; re-join this node");
+  }
+}
+
+export class NodeDiscoveryError extends Error {
+  constructor(
+    readonly code: string,
+    readonly retryAfterMs = 0,
+  ) {
+    super(`Discovery request failed (${code})`);
+  }
+}
+
+export async function nodeDiscoveryCall(params: {
+  origin: string;
+  signer: StatementSigner;
+  auroId: string;
+  endpoint: "sendNodeMail" | "getNodeDescriptor";
+  body?: SendNodeMailRequest;
+  signal: AbortSignal;
+}): Promise<unknown> {
+  const spec = DISCOVERY_ENDPOINTS[params.endpoint];
+  const requestPath = spec.path.replace("{auro_id}", encodeURIComponent(params.auroId));
+  const bytes = new TextEncoder().encode(params.body ? JSON.stringify(params.body) : "");
+  const signature = await signDiscoveryRequest(
+    {
+      method: spec.method,
+      path: requestPath,
+      body: bytes,
+      ts: Math.floor(Date.now() / 1000),
+    },
+    params.signer,
+  );
+  params.signal.throwIfAborted();
+  const host = new URL(params.origin).hostname;
+  const { response, release } = await fetchWithSsrFGuard({
+    url: new URL(requestPath, params.origin).href,
+    auditContext: "node-aurotrone-id",
+    signal: params.signal,
+    timeoutMs: 15_000,
+    maxRedirects: 0,
+    requireHttps: new URL(params.origin).protocol === "https:",
+    policy: { allowPrivateNetwork: true, allowedHostnames: [host], hostnameAllowlist: [host] },
+    init: {
+      method: spec.method,
+      headers: { [DISCOVERY_SIGNATURE_HEADER]: signature, "content-type": "application/json" },
+      ...(params.body ? { body: bytes } : {}),
+    },
+    capture: { sensitiveRequestHeaderNames: [DISCOVERY_SIGNATURE_HEADER] },
+  });
+  try {
+    const buffer = await readResponseWithLimit(response, 1024 * 1024, { signal: params.signal });
+    const raw: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer));
+    if (!response.ok) {
+      const error = isRecord(raw) && isRecord(raw.error) ? raw.error : undefined;
+      const code =
+        typeof error?.code === "string" && /^[a-z_]{1,40}$/.test(error.code)
+          ? error.code
+          : "unavailable";
+      const retry =
+        typeof error?.retry_after === "number" && Number.isFinite(error.retry_after)
+          ? Math.max(0, error.retry_after * 1000)
+          : 0;
+      throw new NodeDiscoveryError(code, retry);
+    }
+    return raw;
+  } finally {
+    await release();
+  }
+}
+
+export async function assessNodeDescriptor(
+  raw: unknown,
+  context: {
+    hostname: string;
+    pin: AuroPin;
+    discoveryUrl: string;
+    relayUrl?: string;
+    stored?: FreshnessState;
+    peerKey: IrohEndpointKey;
+    joining?: boolean;
+  },
+): Promise<{ target: NodeHostAurotroneIdTarget; error?: Error }> {
+  const invalid = new Error(
+    "Discovery returned an invalid node descriptor. Check --discovery-url with the auro owner, then join with a new link.",
+  );
+  const descriptor = isRecord(raw) && isRecord(raw.descriptor) ? raw.descriptor : undefined;
+  if (!descriptor || !isRecord(raw)) {
+    throw invalid;
+  }
+  let parsed = parseAuroDescriptor(descriptor);
+  let routingError: Error | undefined;
+  if (!parsed.ok || !parseNodeRelayUrl(parsed.descriptor.relay_url)) {
+    parsed = context.relayUrl
+      ? parseAuroDescriptor({ ...descriptor, relay_url: context.relayUrl })
+      : parsed;
+    if (!parsed.ok || !context.relayUrl) {
+      throw invalid;
+    }
+    routingError = new Error(
+      "Discovery returned an invalid relay URL for this auro; not connecting. Ask the auro owner to check their Gateway's Aurotrone ID relay.",
+    );
+  }
+  const evidence = descriptorEvidence(parsed.descriptor);
+  const now = Math.floor(Date.now() / 1000);
+  const checked = await verifyBindingForPin(evidence, context.pin, { host: context.hostname, now });
+  if (!checked.ok) {
+    throw new Error(
+      context.joining
+        ? `Possible auro substitution: ${checked.code}. Do not approve; obtain a new link from the owner.`
+        : `Possible auro substitution: ${checked.code}. Re-join with a new link from the owner.`,
+    );
+  }
+  const freshness = await assessFreshness(
+    { snapshot: raw.snapshot },
+    {
+      binding: checked.binding,
+      stored: context.stored ?? null,
+      now,
+      policy: "enforce",
+    },
+  );
+  const target = parseNodeHostAurotroneIdTarget({
+    hostname: context.hostname,
+    pin: checked.pin,
+    evidence,
+    relayUrl: parsed.descriptor.relay_url,
+    discoveryUrl: context.discoveryUrl,
+    freshness: freshness.state,
+  });
+  if (!freshness.verdict.ok) {
+    return {
+      target,
+      error: new Error(
+        `Cannot verify current auro membership: ${freshness.verdict.code} (${freshness.verdict.detail}). Ask the auro owner to check that their Gateway is online and connected to Aurotrone ID${context.joining ? ", then join with a new link" : ""}.`,
+      ),
+    };
+  }
+  const snapshot = parseStatement(raw.snapshot, "MembershipSnapshot");
+  if (!snapshot.ok || !snapshot.statement.body.node_peer_keys.includes(context.peerKey)) {
+    return {
+      target,
+      error: new AurotroneIdNodeRemovedError(),
+    };
+  }
+  return routingError ? { target, error: routingError } : { target };
+}

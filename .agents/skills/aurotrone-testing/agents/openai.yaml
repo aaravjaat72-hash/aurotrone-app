@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aurotrone Testing"
+  short_description: "Choose cheap, targeted Aurotrone validation"
+  default_prompt: "Use $aurotrone-testing to choose the cheapest safe test or CI verification path, inspect failures, and rerun only the relevant Aurotrone lane."

@@ -1,0 +1,75 @@
+{
+  "name": "@aurotrone/raft",
+  "version": "2026.12.15",
+  "description": "Aurotrone Raft channel plugin for Raft CLI wake bridges.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "setupEntry": "./setup-entry.ts",
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/raft",
+      "npmSpec": "@aurotrone/raft",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.6.8"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "aurotroneVersion": "2026.12.15"
+    },
+    "channel": {
+      "id": "raft",
+      "configuredState": {
+        "env": {
+          "anyOf": [
+            "RAFT_PROFILE"
+          ]
+        }
+      },
+      "label": "Raft",
+      "selectionLabel": "Raft (CLI wake bridge)",
+      "docsPath": "/channels/raft",
+      "docsLabel": "raft",
+      "blurb": "Raft CLI wake bridge for human and agent collaboration.",
+      "order": 72,
+      "setup": {
+        "fields": [
+          {
+            "key": "profile",
+            "kind": "string",
+            "cli": {
+              "flags": "--profile <profile>",
+              "description": "Raft CLI profile"
+            }
+          }
+        ]
+      }
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

@@ -1,0 +1,233 @@
+import { createHash } from "node:crypto";
+import { redactSensitiveUrlLikeString } from "@aurotrone/net-policy/redact-sensitive-url";
+import { normalizeOptionalString } from "@aurotrone/normalization-core/string-coerce";
+import { normalizeTlsFingerprint } from "../../packages/gateway-client/src/client-address-utils.js";
+import { gatewayOriginScope } from "../../packages/gateway-client/src/gateway-origin-scope.js";
+import { resolveConfigPath, resolveGatewayPort } from "../config/paths.js";
+import type { GatewayRemoteConfig } from "../config/types.gateway.js";
+import type { AurotroneConfig } from "../config/types.js";
+import { isLoopbackHost, isSecureWebSocketUrl } from "./net.js";
+
+export type GatewaySshRoute = {
+  target: string;
+  remotePort: number;
+  identity?: string;
+  hostKeyPolicy?: "strict" | "openssh";
+};
+
+export function resolveGatewaySshRemotePort(
+  config: AurotroneConfig,
+  gatewayUrl = config.gateway?.remote?.url,
+): number {
+  if (config.gateway?.remote?.remotePort !== undefined) {
+    return config.gateway.remote.remotePort;
+  }
+  const url = gatewayUrl?.trim();
+  if (url && URL.canParse(url)) {
+    const port = new URL(url.replace(/^wss?:/iu, "aurotrone-ssh:")).port;
+    if (port) {
+      return Number(port);
+    }
+  }
+  return resolveGatewayPort(config);
+}
+
+export function preserveGatewaySshRemotePort(
+  config: AurotroneConfig,
+  nextUrl: string | undefined,
+  previousUrl = config.gateway?.remote?.url,
+): Pick<GatewayRemoteConfig, "remotePort"> {
+  const remote = config.gateway?.remote;
+  if (!normalizeOptionalString(remote?.sshTarget) || remote?.transport === "direct") {
+    return {};
+  }
+  const remotePort = resolveGatewaySshRemotePort(config, previousUrl);
+  return remotePort === resolveGatewaySshRemotePort(config, nextUrl) ? {} : { remotePort };
+}
+
+export function resolveGatewayDeviceAuthRoute(params: {
+  config: AurotroneConfig;
+  url: string;
+  remote: boolean;
+  configuredRemote?: boolean;
+  tlsFingerprint?: string;
+  sshRoute?: GatewaySshRoute;
+}): { deviceAuthScope?: string; sshTunnel?: GatewaySshRoute; bound: boolean } {
+  if (!params.remote) {
+    return { bound: false };
+  }
+  const url = params.url.trim();
+  const deviceAuthScope = gatewayOriginScope(url);
+  if (!URL.canParse(url)) {
+    return { deviceAuthScope, bound: false };
+  }
+  const parsed = new URL(url);
+  if (!isLoopbackHost(parsed.hostname)) {
+    return { deviceAuthScope, bound: true };
+  }
+  const remote = params.config.gateway?.remote;
+  const configuredTarget = normalizeOptionalString(remote?.sshTarget);
+  const identity = normalizeOptionalString(remote?.sshIdentity);
+  const configuredSshRoute =
+    params.configuredRemote &&
+    configuredTarget &&
+    remote?.transport !== "direct" &&
+    remote?.url?.trim() === url
+      ? {
+          target: configuredTarget,
+          remotePort: resolveGatewaySshRemotePort(params.config, url),
+          ...(identity ? { identity } : {}),
+          ...(remote.sshHostKeyPolicy ? { hostKeyPolicy: remote.sshHostKeyPolicy } : {}),
+        }
+      : undefined;
+  const sshRoute = params.sshRoute ?? configuredSshRoute;
+  if (sshRoute) {
+    const sshTunnel = { ...sshRoute, target: sshRoute.target.trim() };
+    const route = `${sshTunnel.target}:gateway-port:${sshTunnel.remotePort}`;
+    return {
+      deviceAuthScope: `remote:ssh:${createHash("sha256").update(route).digest("hex")}`,
+      sshTunnel,
+      bound: true,
+    };
+  }
+  const fingerprint = normalizeTlsFingerprint(params.tlsFingerprint);
+  if (parsed.protocol === "wss:" && fingerprint) {
+    return {
+      deviceAuthScope: `remote:tls:${createHash("sha256")
+        .update(`${deviceAuthScope}:tls-sha256:${fingerprint}`)
+        .digest("hex")}`,
+      bound: true,
+    };
+  }
+  return { deviceAuthScope, bound: false };
+}
+
+export type GatewayConnectionDetails = {
+  url: string;
+  urlSource: string;
+  bindDetail?: string;
+  remoteFallbackNote?: string;
+  message: string;
+};
+
+export function projectGatewayConnectionDetailsForDiagnostics(
+  details: GatewayConnectionDetails,
+): GatewayConnectionDetails {
+  return {
+    ...details,
+    url: redactSensitiveUrlLikeString(details.url),
+    message: redactSensitiveUrlLikeString(details.message),
+  };
+}
+
+export function projectGatewayUrlForDiagnostics(url: string): string {
+  return redactSensitiveUrlLikeString(url);
+}
+
+export const GATEWAY_PAIRING_APPROVAL_HINT =
+  "On the Gateway host, run `aurotrone devices approve --latest` to preview the pending request. " +
+  "Review the preview, then run the printed `aurotrone devices approve <requestId>` command to approve it. " +
+  "Or approve it in that Gateway's Control UI (Settings -> Devices). Then retry.";
+
+export function buildGatewayConnectionDetailsWithResolvers(
+  options: {
+    config?: AurotroneConfig;
+    url?: string;
+    configPath?: string;
+    urlSource?: "cli" | "env";
+    ignoreEnvUrlOverride?: boolean;
+    localPortOverride?: number;
+    serviceTargetUrl?: string;
+  } = {},
+  resolvers: {
+    getRuntimeConfig?: () => AurotroneConfig;
+    resolveConfigPath?: (env: NodeJS.ProcessEnv) => string;
+    resolveGatewayPort?: (cfg?: AurotroneConfig, env?: NodeJS.ProcessEnv) => number;
+  } = {},
+): GatewayConnectionDetails {
+  const config = options.config ?? resolvers.getRuntimeConfig?.() ?? {};
+  const configPath =
+    options.configPath ??
+    resolvers.resolveConfigPath?.(process.env) ??
+    resolveConfigPath(process.env);
+  const isRemoteMode = options.localPortOverride === undefined && config.gateway?.mode === "remote";
+  const remote = isRemoteMode ? config.gateway?.remote : undefined;
+  const tlsEnabled = config.gateway?.tls?.enabled === true;
+  const localPort =
+    options.localPortOverride ??
+    resolvers.resolveGatewayPort?.(config, process.env) ??
+    resolveGatewayPort(config);
+  const bindMode = config.gateway?.bind ?? "loopback";
+  const scheme = tlsEnabled ? "wss" : "ws";
+  const localUrl = `${scheme}://127.0.0.1:${localPort}`;
+  const cliUrlOverride = normalizeOptionalString(options.url);
+  const serviceUrl = normalizeOptionalString(options.serviceTargetUrl);
+  const envUrlOverride =
+    cliUrlOverride ||
+    serviceUrl ||
+    options.ignoreEnvUrlOverride ||
+    options.localPortOverride !== undefined
+      ? undefined
+      : normalizeOptionalString(process.env.AUROTRONE_GATEWAY_URL);
+  const urlOverride = cliUrlOverride ?? envUrlOverride;
+  const remoteUrl = normalizeOptionalString(remote?.url);
+  const remoteMisconfigured = isRemoteMode && !urlOverride && !serviceUrl && !remoteUrl;
+  const urlSourceHint =
+    options.urlSource ?? (cliUrlOverride ? "cli" : envUrlOverride ? "env" : undefined);
+  const url = urlOverride || serviceUrl || remoteUrl || localUrl;
+  const displayUrl = redactSensitiveUrlLikeString(url);
+  const urlSource = urlOverride
+    ? urlSourceHint === "env"
+      ? "env AUROTRONE_GATEWAY_URL"
+      : "cli --url"
+    : serviceUrl
+      ? "service target"
+      : remoteUrl
+        ? "config gateway.remote.url"
+        : remoteMisconfigured
+          ? "missing gateway.remote.url (fallback local)"
+          : "local loopback";
+  const bindDetail = !urlOverride && (serviceUrl || !remoteUrl) ? `Bind: ${bindMode}` : undefined;
+  const remoteFallbackNote = remoteMisconfigured
+    ? "Warn: gateway.mode=remote but gateway.remote.url is missing; set gateway.remote.url or switch gateway.mode=local."
+    : undefined;
+
+  const allowPrivateWs = process.env.AUROTRONE_ALLOW_INSECURE_PRIVATE_WS === "1";
+  if (!isSecureWebSocketUrl(url, { allowPrivateWs })) {
+    throw new Error(
+      [
+        `SECURITY ERROR: Gateway URL "${displayUrl}" uses plaintext ws:// to a non-loopback address.`,
+        "Both credentials and chat data would be exposed to network interception.",
+        `Source: ${urlSource}`,
+        `Config: ${configPath}`,
+        "Fix: Use wss:// for remote gateway URLs.",
+        "Safe remote access defaults:",
+        "- keep gateway.bind=loopback and use an SSH tunnel (ssh -N -L 18789:127.0.0.1:18789 user@gateway-host)",
+        "- or use Tailscale Serve for HTTPS remote access",
+        allowPrivateWs
+          ? undefined
+          : "Break-glass (trusted private networks only): set AUROTRONE_ALLOW_INSECURE_PRIVATE_WS=1",
+        "Doctor: aurotrone doctor --fix",
+        "Docs: https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/gateway/remote",
+      ].join("\n"),
+    );
+  }
+
+  const message = [
+    `Gateway target: ${displayUrl}`,
+    `Source: ${urlSource}`,
+    `Config: ${configPath}`,
+    bindDetail,
+    remoteFallbackNote,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    url,
+    urlSource,
+    bindDetail,
+    remoteFallbackNote,
+    message,
+  };
+}

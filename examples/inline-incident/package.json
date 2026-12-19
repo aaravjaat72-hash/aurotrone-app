@@ -1,0 +1,23 @@
+{
+  "name": "aurotrone-inline-incident-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "controlUi": "./control-ui.ts"
+  },
+  "scripts": {
+    "build": "aurotrone plugins build --root .",
+    "validate": "aurotrone plugins validate --root ."
+  },
+  "peerDependencies": {
+    "aurotrone": "*"
+  },
+  "devDependencies": {
+    "aurotrone": "workspace:*",
+    "esbuild": "0.28.2"
+  }
+}

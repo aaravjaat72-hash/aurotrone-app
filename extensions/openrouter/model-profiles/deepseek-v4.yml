@@ -1,0 +1,21 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: openrouter-deepseek-v4
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/5f191cd91b4090b3be535a5941b11ae69f34035b/extensions/openrouter/thinking-policy.ts#L8-L11
+      revision: 5f191cd91b4090b3be535a5941b11ae69f34035b
+extends: aurotrone/base
+appliesTo:
+  providers: [openrouter]
+  classes: ["aurotrone:openrouter-deepseek-v4"]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: high

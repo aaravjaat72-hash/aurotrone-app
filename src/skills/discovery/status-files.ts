@@ -1,0 +1,69 @@
+import path from "node:path";
+import {
+  readLocalSkillCardContentSync,
+  readLocalSkillCardSync,
+  resolveSkillHubSkillStatusLinkSync,
+} from "../lifecycle/skillhub-status.js";
+import { readSkillHubSkillsLockfileStatusSync } from "../lifecycle/skillhub-store.js";
+import { resolveSkillSource } from "../loading/source.js";
+import { resolveSkillKey } from "../skill-key.js";
+import type { SkillEntry } from "../types.js";
+import { findMissingSkillFiles } from "./missing-files.js";
+import type { SkillStatusEntry, WorkspaceSkillStatusFacts } from "./status.types.js";
+
+export function readWorkspaceSkillStatusFacts(params: {
+  entries: readonly SkillEntry[];
+  workspaceDir: string;
+  managedSkillsDir: string;
+  skillCardKey?: string;
+}): WorkspaceSkillStatusFacts {
+  const workspaceLock = readSkillHubSkillsLockfileStatusSync(params.workspaceDir);
+  const managedParent = path.dirname(path.resolve(params.managedSkillsDir));
+  const managedLock =
+    managedParent === path.resolve(params.workspaceDir)
+      ? workspaceLock
+      : readSkillHubSkillsLockfileStatusSync(managedParent);
+  const missingFiles = new Map<string, NonNullable<SkillStatusEntry["missingFiles"]>>();
+  for (const { file, target, line } of findMissingSkillFiles(
+    params.entries.flatMap(({ skill }) => (skill.readContent === undefined ? [skill] : [])),
+    [params.workspaceDir],
+    "status",
+  )) {
+    const found = missingFiles.get(file) ?? { count: 0, first: { target, line } };
+    found.count++;
+    missingFiles.set(file, found);
+  }
+  return {
+    workspaceDir: params.workspaceDir,
+    managedSkillsDir: params.managedSkillsDir,
+    files: params.entries.map((entry) => {
+      const source = resolveSkillSource(entry.skill);
+      const bundled = source === "aurotrone-bundled" || source === "aurotrone-custodian";
+      const managed = source === "aurotrone-managed";
+      const skillKey = resolveSkillKey(entry);
+      const skillhub =
+        params.workspaceDir && !bundled
+          ? resolveSkillHubSkillStatusLinkSync({
+              workspaceDir: managed ? managedParent : params.workspaceDir,
+              skillDir: entry.skill.baseDir,
+              skillKey,
+              lockRead: managed ? managedLock : workspaceLock,
+              lockfileScope: managed ? "managed" : "workspace",
+            })
+          : undefined;
+      const card = readLocalSkillCardSync(entry.skill.baseDir);
+      const missing = missingFiles.get(entry.skill.filePath);
+      const content =
+        card && params.skillCardKey === skillKey
+          ? readLocalSkillCardContentSync(entry.skill.baseDir)
+          : undefined;
+      return {
+        name: entry.skill.name,
+        filePath: entry.skill.filePath,
+        ...(skillhub ? { skillhub } : {}),
+        ...(card ? { skillCard: { ...card, ...(content !== undefined ? { content } : {}) } } : {}),
+        ...(missing ? { missingFiles: missing } : {}),
+      };
+    }),
+  };
+}

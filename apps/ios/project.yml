@@ -1,0 +1,656 @@
+name: Aurotrone
+options:
+  preGenCommand: bash ../../scripts/ios-generate-test-tls-identity.sh && node ../../scripts/prepare-apple-mermaid.mjs
+  bundleIdPrefix: ai.aurotronefoundation
+  deploymentTarget:
+    iOS: "26.2"
+  xcodeVersion: "26.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+
+packages:
+  ESPProvision:
+    path: ThirdParty/ESPProvision
+  AurotroneKit:
+    path: ../shared/AurotroneKit
+  Swabble:
+    path: ../swabble
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 154.0.0
+  Sodium:
+    url: https://github.com/jedisct1/swift-sodium.git
+    revision: cfd195c76882aa9b997560ca7cb95d72fbf5db00
+
+schemes:
+  Aurotrone:
+    shared: true
+    build:
+      targets:
+        Aurotrone: all
+    test:
+      targets:
+        - AurotroneTests
+        - AurotroneLogicTests
+  AurotroneLogicTests:
+    shared: true
+    build:
+      targets:
+        AurotroneLogicTests: all
+    test:
+      targets:
+        - AurotroneLogicTests
+  AurotroneUITests:
+    shared: true
+    build:
+      targets:
+        AurotroneUITests: all
+    test:
+      targets:
+        - AurotroneUITests
+  AurotroneWatchApp:
+    shared: true
+    build:
+      targets:
+        AurotroneWatchApp: all
+    test:
+      targets:
+        - AurotroneWatchTests
+
+targets:
+  Aurotrone:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: Sources
+      # Live Activity type, shared with the widget so the Settings preview matches the island.
+      - path: ActivityWidget/AurotroneActivityTypography.swift
+      - path: Resources/Licenses
+        type: folder
+        buildPhase: resources
+      - path: Sources/Fonts
+        buildPhase: resources
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - package: ESPProvision
+      - target: AurotroneShareExtension
+        embed: true
+      - target: AurotroneActivityWidget
+        embed: true
+      # A companion watch application belongs in the standard Watch bundle location.
+      # PlugIns is for extension products and breaks paired watch installation.
+      - target: AurotroneWatchApp
+      - package: AurotroneKit
+      - package: AurotroneKit
+        product: AurotroneChatUI
+      - package: AurotroneKit
+        product: AurotroneProtocol
+      - package: Swabble
+        product: SwabbleKit
+      - package: WebRTC
+      - package: Sodium
+      - sdk: AppIntents.framework
+      - sdk: HealthKit.framework
+    preBuildScripts:
+      - name: SwiftFormat (lint)
+        basedOnDependencyAnalysis: false
+        inputFileLists:
+          - $(SRCROOT)/SwiftSources.input.xcfilelist
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+          "$SRCROOT/../../scripts/check-swift-tools.sh" swiftformat
+          swiftformat --lint --config "$SRCROOT/../../config/swiftformat" \
+            --unexclude "$SRCROOT/Sources,$SRCROOT/ShareExtension,$SRCROOT/ActivityWidget,$SRCROOT/WatchApp,$SRCROOT/../shared/AurotroneKit/Sources/AurotroneChatUI,$SRCROOT/../shared/AurotroneKit/Sources/AurotroneKit,$SRCROOT/../shared/AurotroneKit/Sources/AurotroneNativeState,$SRCROOT/../shared/AurotroneKit/Sources/AurotroneProtocol,$SRCROOT/../swabble/Sources/SwabbleKit" \
+            --filelist "$SRCROOT/SwiftSources.input.xcfilelist"
+      - name: SwiftLint
+        basedOnDependencyAnalysis: false
+        inputFileLists:
+          - $(SRCROOT)/SwiftSources.input.xcfilelist
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+          "$SRCROOT/../../scripts/check-swift-tools.sh" swiftlint
+          node "$SRCROOT/../../scripts/run-swiftlint.mts" --strict --config "$SRCROOT/.swiftlint.yml" --use-script-input-file-lists
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_ENTITLEMENTS: "$(AUROTRONE_CODE_SIGN_ENTITLEMENTS)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_APP_GROUP_ID)"
+        AUROTRONE_URL_SCHEME: aurotrone
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_APP_BUNDLE_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(AUROTRONE_APP_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SUPPORTS_LIVE_ACTIVITIES: YES
+        ENABLE_APPINTENTS_METADATA: YES
+        ENABLE_APP_INTENTS_METADATA_GENERATION: YES
+      configs:
+        Debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDebug
+          CODE_SIGN_STYLE: Automatic
+          AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_DEBUG_APP_GROUP_ID)"
+          AUROTRONE_CODE_SIGN_ENTITLEMENTS: Sources/Aurotrone.entitlements
+          AUROTRONE_APNS_ENTITLEMENT_ENVIRONMENT: development
+          AUROTRONE_URL_SCHEME: aurotrone-debug
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_APP_BUNDLE_ID)"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+          AUROTRONE_PUSH_MODE: localSandbox
+          AUROTRONE_PUSH_RELAY_BASE_URL: ""
+        Release:
+          AUROTRONE_CODE_SIGN_ENTITLEMENTS: Sources/Aurotrone.entitlements
+          AUROTRONE_APNS_ENTITLEMENT_ENVIRONMENT: production
+          AUROTRONE_PUSH_MODE: localProduction
+          AUROTRONE_PUSH_RELAY_BASE_URL: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Aurotrone
+        CFBundleIconName: "$(ASSETCATALOG_COMPILER_APPICON_NAME)"
+        CFBundleURLTypes:
+          - CFBundleURLName: ai.aurotronefoundation.app
+            CFBundleURLSchemes:
+              - "$(AUROTRONE_URL_SCHEME)"
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        AurotroneCanonicalVersion: "$(AUROTRONE_IOS_VERSION)"
+        AurotroneGitCommit: "$(AUROTRONE_GIT_COMMIT)"
+        AurotroneBuildTimestamp: "$(AUROTRONE_BUILD_TIMESTAMP)"
+        AurotroneAppGroupIdentifier: "$(AUROTRONE_ACTIVE_APP_GROUP_ID)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIBackgroundModes:
+          - audio
+          - fetch
+          - location
+          - remote-notification
+        BGTaskSchedulerPermittedIdentifiers:
+          - "$(PRODUCT_BUNDLE_IDENTIFIER).bgrefresh"
+        NSUserActivityTypes:
+          - INSendMessageIntent
+        NSLocalNetworkUsageDescription: Aurotrone discovers and connects to your Aurotrone gateway on the local network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsLocalNetworking: true
+        NSBonjourServices:
+          - _aurotrone-gw._tcp
+        NSBluetoothAlwaysUsageDescription: Aurotrone uses Bluetooth to securely set up a nearby ESP device when you choose device setup.
+        NSCameraUsageDescription: Aurotrone uses the camera when you scan a Gateway or device setup QR code or ask your paired Gateway or assistant to capture a photo or short video from this iPhone, for example to connect to your Gateway or show your assistant a document, device screen, or workspace.
+        NSCalendarsUsageDescription: Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider.
+        NSCalendarsFullAccessUsageDescription: Aurotrone uses your calendars to show events and scheduling context when you enable calendar access. When your assistant uses event details, Aurotrone sends them through your paired Gateway to your configured AI provider.
+        NSCalendarsWriteOnlyAccessUsageDescription: Aurotrone uses your calendars to add events when you enable calendar access. When your assistant adds an event, Aurotrone sends its details through your paired Gateway to your configured AI provider.
+        NSContactsUsageDescription: Aurotrone uses your contacts so you can search and reference people while using the assistant. When your assistant uses contact details, Aurotrone sends them through your paired Gateway to your configured AI provider.
+        NSLocationWhenInUseUsageDescription: Aurotrone uses your location when you allow location sharing. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Aurotrone can share your location in the background when you enable Always. When your assistant uses your location, Aurotrone sends it through your paired Gateway to your configured AI provider.
+        NSMicrophoneUsageDescription: Aurotrone uses the microphone for realtime chat, voice wake, push-to-talk, and voice notes.
+        NSMotionUsageDescription: Aurotrone may use motion data to support device-aware interactions and automations. When your assistant uses motion data, Aurotrone sends it through your paired Gateway to your configured AI provider.
+        NSHealthShareUsageDescription: Aurotrone reads your steps, sleep, resting heart rate, and workouts from the Apple Health app to create summaries you request and send them through your Gateway to your configured AI provider.
+        NSHealthUpdateUsageDescription: Aurotrone does not write to the Apple Health app. It uses read-only data to create summaries you request and send them through your Gateway to your configured AI provider.
+        NSPhotoLibraryUsageDescription: Aurotrone lets your assistant read photos you allow and lets you choose photos to share.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSRemindersFullAccessUsageDescription: Aurotrone uses your reminders to list, add, and complete tasks when you enable reminders access.
+        NSSpeechRecognitionUsageDescription: Aurotrone uses on-device speech recognition for talk mode and voice wake.
+        NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - RedHatDisplay[wght].ttf
+          - Inter[opsz,wght].ttf
+          - Inter-Italic[opsz,wght].ttf
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Medium.ttf
+          - JetBrainsMono-SemiBold.ttf
+        AurotronePushMode: "$(AUROTRONE_PUSH_MODE)"
+        AurotronePushRelayBaseURL: "$(AUROTRONE_PUSH_RELAY_BASE_URL)"
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+  AurotroneShareExtension:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: ShareExtension
+      - path: Sources/Chat/IOSShareSuggestion.swift
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: "Sources/Fonts/RedHatDisplay[wght].ttf"
+        buildPhase: resources
+      - path: "Sources/Fonts/Inter[opsz,wght].ttf"
+        buildPhase: resources
+    dependencies:
+      - package: AurotroneKit
+      - package: AurotroneKit
+        product: AurotroneProtocol
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/AurotroneShareExtension.entitlements
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        ENABLE_APPINTENTS_METADATA: NO
+        ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+        AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_APP_GROUP_ID)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_SHARE_BUNDLE_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(AUROTRONE_SHARE_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Debug:
+          CODE_SIGN_STYLE: Automatic
+          AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_DEBUG_APP_GROUP_ID)"
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_SHARE_BUNDLE_ID)"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Aurotrone Share
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        AurotroneAppGroupIdentifier: "$(AUROTRONE_ACTIVE_APP_GROUP_ID)"
+        UIAppFonts:
+          - "RedHatDisplay[wght].ttf"
+          - "Inter[opsz,wght].ttf"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            IntentsSupported:
+              - INSendMessageIntent
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              # Match ShareViewController.maxImageAttachments; videos are not sent yet.
+              NSExtensionActivationSupportsImageWithMaxCount: 3
+              NSExtensionActivationSupportsFileWithMaxCount: 1
+
+  AurotroneActivityWidget:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: ActivityWidget
+      # Shared with the app: the schema, the presentation, the views the Settings preview reuses,
+      # the button intents and the avatar file the app writes into the app group.
+      - path: Sources/LiveActivity/AurotroneActivityAttributes.swift
+      - path: Sources/LiveActivity/AurotroneActivityPresentation.swift
+      - path: Sources/LiveActivity/AurotroneActivityViews.swift
+      - path: Sources/LiveActivity/AurotroneActivityIntents.swift
+      - path: Sources/LiveActivity/AurotroneActivityAvatarStore.swift
+      - path: Sources/Fonts
+        buildPhase: resources
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: ActivityKit.framework
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_ENTITLEMENTS: ActivityWidget/AurotroneActivityWidget.entitlements
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_APP_GROUP_ID)"
+        AUROTRONE_URL_SCHEME: aurotrone
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_ACTIVITY_WIDGET_BUNDLE_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(AUROTRONE_ACTIVITY_WIDGET_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SUPPORTS_LIVE_ACTIVITIES: YES
+      configs:
+        Debug:
+          CODE_SIGN_STYLE: Automatic
+          AUROTRONE_ACTIVE_APP_GROUP_ID: "$(AUROTRONE_DEBUG_APP_GROUP_ID)"
+          AUROTRONE_URL_SCHEME: aurotrone-debug
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_ACTIVITY_WIDGET_BUNDLE_ID)"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+    info:
+      path: ActivityWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Aurotrone Activity
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+        NSSupportsLiveActivities: true
+        AurotroneAppGroupIdentifier: "$(AUROTRONE_ACTIVE_APP_GROUP_ID)"
+        AurotroneURLScheme: "$(AUROTRONE_URL_SCHEME)"
+        UIAppFonts:
+          - RedHatDisplay[wght].ttf
+          - Inter[opsz,wght].ttf
+          - Inter-Italic[opsz,wght].ttf
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Medium.ttf
+          - JetBrainsMono-SemiBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  AurotroneWatchApp:
+    type: application
+    platform: watchOS
+    deploymentTarget: "11.0"
+    sources:
+      - path: WatchApp
+        excludes:
+          - Info.plist
+      - path: Sources/Services/WatchSessionActivationGate.swift
+        group: Sources/Services
+      - path: Sources/Services/ExactOpaqueIdentifier.swift
+        group: Sources/Services
+      - path: Sources/Permissions/PermissionRequestBridge.swift
+        group: Sources/Permissions
+      - path: Sources/Voice/TalkRealtimeClientSession.swift
+        group: Sources/Voice
+      - path: Resources/Licenses/str0m.txt
+        buildPhase: resources
+      # Universal talk waveform, compiled directly to keep the watch styling local.
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/TalkWaveformView.swift
+        group: Shared
+      # Universal mascot, compiled directly to keep the watch styling local.
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotView.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotAnimator.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotCanvas+Accessories.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/ChatTypography.swift
+        group: Shared
+      - path: Sources/Fonts
+        buildPhase: resources
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - package: AurotroneKit
+        product: AurotroneKit
+      - sdk: AppIntents.framework
+      - sdk: AVFAudio.framework
+      - sdk: Network.framework
+      - sdk: Security.framework
+      - sdk: WatchConnectivity.framework
+      - sdk: UserNotifications.framework
+    preBuildScripts:
+      - name: Build Watch WebRTC
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin"
+          "$SRCROOT/../shared/AurotroneWatchRTC/build.sh" \
+            "$PLATFORM_NAME" "$DERIVED_FILE_DIR/WatchRTC" $ARCHS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    attributes:
+      DevelopmentTeam: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+      ProvisioningStyle: "$(AUROTRONE_CODE_SIGN_STYLE)"
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        ENABLE_APPINTENTS_METADATA: NO
+        ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+        AUROTRONE_COMPANION_APP_BUNDLE_ID: "$(AUROTRONE_APP_BUNDLE_ID)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_WATCH_APP_BUNDLE_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(AUROTRONE_WATCH_APP_PROFILE)"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_VERSION: "6.0"
+        SWIFT_INCLUDE_PATHS: "$(inherited) $(SRCROOT)/../shared/AurotroneWatchRTC/include"
+        HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/AurotroneWatchRTC/include"
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(DERIVED_FILE_DIR)/WatchRTC"
+        OTHER_LDFLAGS: "$(inherited) -laurotrone_watch_rtc"
+      configs:
+        Debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDebug
+          CODE_SIGN_STYLE: Automatic
+          AUROTRONE_COMPANION_APP_BUNDLE_ID: "$(AUROTRONE_DEBUG_APP_BUNDLE_ID)"
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_WATCH_APP_BUNDLE_ID)"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: Aurotrone
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+        WKCompanionAppBundleIdentifier: "$(AUROTRONE_COMPANION_APP_BUNDLE_ID)"
+        WKApplication: true
+        WKPrefersNetworkUponForeground: true
+        NSLocalNetworkUsageDescription: Aurotrone connects this Apple Watch directly to your Gateway on trusted local networks.
+        NSMicrophoneUsageDescription: Aurotrone uses the microphone for voice conversations you start on Apple Watch.
+        UIBackgroundModes:
+          - audio
+        UIAppFonts:
+          - RedHatDisplay[wght].ttf
+          - Inter[opsz,wght].ttf
+          - Inter-Italic[opsz,wght].ttf
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Medium.ttf
+          - JetBrainsMono-SemiBold.ttf
+
+  AurotroneTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: Tests
+        excludes:
+          - Logic
+      - path: ThirdParty/ESPProvision/Tests/ESPProvisionTests
+        group: ESPProvisionTests
+      - path: ../macos/Tests/AurotroneIPCTests/AsyncTestGate.swift
+        group: Tests
+      - path: ../macos/Tests/AurotroneIPCTests/DashboardHTTPFixture.swift
+        group: Tests
+      - path: ../macos/Tests/AurotroneIPCTests/TestWait.swift
+        group: Tests
+      - path: build/TestTLS/GatewayIngressIdentity.p12
+        buildPhase: resources
+      - path: ../macos/Tests/AurotroneIPCTests/GatewayWebSocketTestSupport.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/NativeGatewayWebSocketFixture.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/GatewayBasicProxyLoginTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/DeepLinksSecurityTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatSessionsCodingTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatViewModelReactionsTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatThemeTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ToolResultIngestionTransport.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatMermaidRenderModelTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatSelectableTextViewTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatComposerTextViewIOSTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatComposerPanelControllerTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatPasteboardTests.swift
+        group: Tests
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/ChatMediaImagePreviewTests.swift
+        group: Tests
+      - path: WatchApp/Sources/WatchDeferredPayloadOrdering.swift
+        group: WatchApp/Sources
+    dependencies:
+      - target: Aurotrone
+      - package: ESPProvision
+      - package: Swabble
+        product: SwabbleKit
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_APP_BUNDLE_ID).tests"
+        ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Aurotrone.app/Aurotrone"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) AUROTRONE_APP_TESTS"
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_APP_BUNDLE_ID).tests"
+    info:
+      path: Tests/Info.plist
+      properties:
+        CFBundleDisplayName: "$(PRODUCT_NAME)"
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+
+  AurotroneLogicTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: Tests/Logic
+      - path: ../shared/AurotroneKit/Tests/AurotroneKitTests/TalkConfigParsingTests.swift
+        group: Shared
+      - path: ShareExtension/ShareDraftComposer.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareDocument.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareContentExtractor.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareComposeState.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareComposeView.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareType.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareDestination.swift
+        group: ShareExtension
+      - path: ShareExtension/ShareAttachmentSummary.swift
+        group: ShareExtension
+      - path: WatchApp/Sources/WatchVoiceTurnTracker.swift
+        group: WatchApp/Sources
+      - path: WatchApp/Sources/WatchInboxMessages.swift
+        group: WatchApp/Sources
+      - path: WatchApp/Sources/WatchMascot.swift
+        group: WatchApp/Sources
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotView.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotAnimator.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/AurotroneMascotCanvas+Accessories.swift
+        group: Shared
+      - path: ../shared/AurotroneKit/Sources/AurotroneChatUI/ChatTypography.swift
+        group: Shared
+      - path: Sources/Services/ExactOpaqueIdentifier.swift
+        group: Sources/Services
+    dependencies:
+      - package: AurotroneKit
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_APP_BUNDLE_ID).logic-tests"
+        ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+        SWIFT_EMIT_CONST_VALUE_PROTOCOLS: ""
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_APP_BUNDLE_ID).logic-tests"
+    info:
+      path: Tests/Info.plist
+      properties:
+        CFBundleDisplayName: "$(PRODUCT_NAME)"
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+
+  AurotroneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Aurotrone
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_APP_BUNDLE_ID).ui-tests"
+        SDKROOT: iphoneos
+        SUPPORTED_PLATFORMS: "iphonesimulator iphoneos"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        TEST_TARGET_NAME: Aurotrone
+        SWIFT_VERSION: "5.0"
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_APP_BUNDLE_ID).ui-tests"
+    info:
+      path: UITests/Info.plist
+      properties:
+        CFBundleDisplayName: AurotroneUITests
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"
+
+  AurotroneWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    deploymentTarget: "11.0"
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: WatchTests
+    dependencies:
+      - target: AurotroneWatchApp
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "$(AUROTRONE_CODE_SIGN_IDENTITY)"
+        CODE_SIGN_STYLE: "$(AUROTRONE_CODE_SIGN_STYLE)"
+        DEVELOPMENT_TEAM: "$(AUROTRONE_DEVELOPMENT_TEAM)"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_WATCH_APP_BUNDLE_ID).tests"
+        ENABLE_APP_INTENTS_METADATA_GENERATION: NO
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/AurotroneWatchApp.app/AurotroneWatchApp"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        SWIFT_INCLUDE_PATHS: "$(inherited) $(SRCROOT)/../shared/AurotroneWatchRTC/include"
+        HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/AurotroneWatchRTC/include"
+      configs:
+        Debug:
+          CODE_SIGN_STYLE: Automatic
+          PRODUCT_BUNDLE_IDENTIFIER: "$(AUROTRONE_DEBUG_WATCH_APP_BUNDLE_ID).tests"
+    info:
+      path: Tests/Info.plist
+      properties:
+        CFBundleDisplayName: "$(PRODUCT_NAME)"
+        CFBundleShortVersionString: "$(AUROTRONE_MARKETING_VERSION)"
+        CFBundleVersion: "$(AUROTRONE_BUILD_VERSION)"

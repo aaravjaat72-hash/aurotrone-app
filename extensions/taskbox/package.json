@@ -1,0 +1,46 @@
+{
+  "name": "@aurotrone/taskbox-provider",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone cloud worker provider backed by the Taskbox CLI",
+  "type": "module",
+  "exports": {
+    "./cli-runtime-api.js": "./cli-runtime-api.ts"
+  },
+  "devDependencies": {
+    "@aurotrone/gateway-protocol": "workspace:*",
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "@solidjs/compiler": "2.0.4",
+    "esbuild": "0.28.2"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "build": {
+      "staticAssets": [
+        {
+          "source": "./assets/aurotrone-worker-wallpaper.png",
+          "output": "assets/aurotrone-worker-wallpaper.png"
+        },
+        {
+          "source": "./assets/console.svg",
+          "output": "assets/console.svg"
+        }
+      ]
+    },
+    "controlUi": "./browser/index.tsx",
+    "assetScripts": {
+      "build": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/taskbox",
+      "copy": "cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/taskbox --copy",
+      "buildOutputs": [
+        "dist/aurotrone.plugin.json"
+      ]
+    }
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.5",
+    "solid-js": "2.0.5",
+    "yaml": "2.9.1"
+  }
+}

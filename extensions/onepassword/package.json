@@ -1,0 +1,49 @@
+{
+  "name": "@aurotrone/onepassword",
+  "version": "2026.12.15",
+  "description": "1Password SecretRef resolver and audited agent secrets broker for Aurotrone",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "build": {
+      "bundledDist": true,
+      "staticAssets": [
+        {
+          "source": "./onepassword-op-path.js",
+          "output": "onepassword-op-path.js"
+        },
+        {
+          "source": "./onepassword-secret-ref-resolver.js",
+          "output": "onepassword-secret-ref-resolver.js"
+        },
+        {
+          "source": "./onepassword-secret-id.js",
+          "output": "onepassword-secret-id.js"
+        }
+      ],
+      "aurotroneVersion": "2026.12.15"
+    },
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/onepassword",
+      "npmSpec": "@aurotrone/onepassword",
+      "defaultChoice": "skillhub",
+      "minHostVersion": ">=2026.9.4"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  }
+}

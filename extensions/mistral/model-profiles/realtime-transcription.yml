@@ -1,0 +1,23 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: mistral-realtime-transcription
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/0380cc466c52382d8df7428d33f652b3ff9ea6e2/extensions/mistral/realtime-transcription-provider-factory.ts
+      revision: 0380cc466c52382d8df7428d33f652b3ff9ea6e2
+extends: aurotrone/base
+appliesTo:
+  providers: [mistral]
+  classes: ["aurotrone:mistral-realtime-transcription"]
+  runtimes: [embedded]
+  tasks: [transcription]
+spec:
+  common:
+    behavior:
+      transcription:
+        mode: streaming
+        inputAudio:
+          encoding: g711_ulaw
+          sampleRateHz: 8000
+          channels: 1

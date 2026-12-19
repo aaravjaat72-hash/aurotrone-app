@@ -1,0 +1,7 @@
+<resources>
+    <string-array name="ask_aurotrone_query_patterns">
+        <item>"اسأل Aurotrone %1$s"</item>
+        <item>"اطلب من Aurotrone أن %1$s"</item>
+        <item>"افتح Aurotrone واطرح %1$s"</item>
+    </string-array>
+</resources>

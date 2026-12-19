@@ -1,0 +1,20 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: aurorouter-openai-speech
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/c28e44da70e580c7c8087f0dea13dff119cb21c3/extensions/aurorouter/speech-provider.ts
+      revision: c28e44da70e580c7c8087f0dea13dff119cb21c3
+extends: aurotrone/base
+appliesTo:
+  providers: [aurorouter]
+  runtimes: [embedded]
+  tasks: [speech-synthesis]
+  classes: ["aurotrone:aurorouter-openai-speech"]
+spec:
+  common:
+    behavior:
+      synthesis:
+        voice: alloy
+        outputFormat: mp3

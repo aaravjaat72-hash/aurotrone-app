@@ -1,0 +1,51 @@
+{
+  "name": "@aurotrone/diffs",
+  "version": "2026.12.15",
+  "description": "Aurotrone read-only diff viewer plugin and file renderer for agents.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app"
+  },
+  "type": "module",
+  "dependencies": {
+    "@pierre/diffs": "1.6.2",
+    "@shikijs/langs": "4.6.0",
+    "playwright-core": "1.66.0",
+    "typebox": "1.4.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "npmSpec": "@aurotrone/diffs",
+      "skillhubSpec": "skillhub:@aurotrone/diffs",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.4.30"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "assetScripts": {
+      "build": "node --import tsx ../../scripts/build-diffs-viewer-runtime.mts curated"
+    },
+    "build": {
+      "bundledDist": false,
+      "aurotroneVersion": "2026.12.15",
+      "staticAssets": [
+        {
+          "source": "./assets/viewer-runtime.js",
+          "output": "assets/viewer-runtime.js"
+        }
+      ]
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

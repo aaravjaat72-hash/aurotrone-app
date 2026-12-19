@@ -1,0 +1,10 @@
+{
+  "name": "@aurotrone/setup-proof-repository",
+  "version": "0.0.0",
+  "type": "module",
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

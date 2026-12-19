@@ -1,0 +1,7 @@
+<resources>
+    <string-array name="ask_aurotrone_query_patterns">
+        <item>"hỏi Aurotrone %1$s"</item>
+        <item>"yêu cầu Aurotrone %1$s"</item>
+        <item>"mở Aurotrone và hỏi %1$s"</item>
+    </string-array>
+</resources>

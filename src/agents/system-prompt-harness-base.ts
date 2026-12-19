@@ -1,0 +1,85 @@
+import { isRestartEnabled } from "../config/commands.flags.js";
+import type { AurotroneConfig } from "../config/types.aurotrone.js";
+import { describeSystemAgentConfigConflict } from "../system-agent/setup-config-snapshot.js";
+import { buildPromisedWorkPromptSection } from "./promised-work-prompt.js";
+import type { ProviderSystemPromptContribution } from "./system-prompt-contribution.js";
+import { buildAurotroneControlSection } from "./system-prompt-control.js";
+import { buildDocumentationSection } from "./system-prompt-documentation.js";
+import {
+  buildCareSection,
+  buildExecutionBiasSection,
+  buildMediaGenerationToolLines,
+  buildProcessInputLine,
+  buildRuntimeContextSection,
+  buildToolCallStyleSection,
+  COMMUNICATION_GUIDANCE,
+  normalizeProviderPromptBlock,
+} from "./system-prompt-policy-sections.js";
+import type { PromptMode } from "./system-prompt.types.js";
+import { listToolPromptGuidance } from "./tool-prompt-guidance.js";
+
+const HARNESS_IDENTITY = "You are a personal assistant running inside Aurotrone.";
+
+export function buildAgentHarnessBasePrompt(params: {
+  config?: AurotroneConfig;
+  toolNames: Iterable<string>;
+  promptMode?: PromptMode;
+  promptContribution?: ProviderSystemPromptContribution;
+  nativeCommandGuidanceLines?: readonly string[];
+}): string {
+  const promptMode = params.promptMode ?? "full";
+  if (promptMode === "none") {
+    return HARNESS_IDENTITY;
+  }
+  const isMinimal = promptMode === "minimal";
+  const availableTools = new Set([...params.toolNames].map((name) => name.trim().toLowerCase()));
+  const overrides = params.promptContribution?.sectionOverrides;
+  const toolGuidance = listToolPromptGuidance(availableTools);
+  const sections: (readonly (string | undefined | false)[])[] = [
+    [HARNESS_IDENTITY, ""],
+    [!isMinimal && COMMUNICATION_GUIDANCE],
+    [normalizeProviderPromptBlock(overrides?.interaction_style)],
+    normalizeProviderPromptBlock(overrides?.execution_bias)
+      ? [normalizeProviderPromptBlock(overrides?.execution_bias)]
+      : isMinimal
+        ? []
+        : buildExecutionBiasSection(),
+    buildPromisedWorkPromptSection(),
+    [normalizeProviderPromptBlock(params.promptContribution?.stablePrefix)],
+    buildRuntimeContextSection(),
+    [""],
+    params.nativeCommandGuidanceLines ?? [],
+    availableTools.has("process") ? [buildProcessInputLine()] : [],
+    availableTools.has("sessions_spawn")
+      ? [
+          "Follow each spawn's accepted completion mode: collectors need explicit result collection, not completion events.",
+          "Treat subagent outputs as reports to synthesize.",
+        ]
+      : [],
+    buildMediaGenerationToolLines(availableTools),
+    [""],
+    normalizeProviderPromptBlock(overrides?.tool_call_style)
+      ? [normalizeProviderPromptBlock(overrides?.tool_call_style)]
+      : !isMinimal || availableTools.size > 0
+        ? buildToolCallStyleSection()
+        : [],
+    buildCareSection({
+      controlToolsAvailable: availableTools.has("aurotrone") || availableTools.has("gateway"),
+    }),
+    buildAurotroneControlSection({
+      setupIssue: params.config ? describeSystemAgentConfigConflict(params.config) : undefined,
+      hasAurotrone: availableTools.has("aurotrone"),
+      hasGateway: availableTools.has("gateway"),
+      hasExec: availableTools.has("exec"),
+      restartCommandsEnabled: params.config ? isRestartEnabled(params.config) : true,
+    }),
+    toolGuidance.flatMap((section) => [section, ""]),
+    isMinimal ? [] : buildDocumentationSection({ availableTools, sandboxed: false }),
+  ];
+  return sections
+    .flat()
+    .filter((line): line is string => line !== undefined && line !== false)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

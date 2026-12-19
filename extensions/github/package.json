@@ -1,0 +1,24 @@
+{
+  "name": "@aurotrone/github",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Aurotrone GitHub link reader plugin",
+  "type": "module",
+  "author": {
+    "name": "Aurotrone"
+  },
+  "homepage": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/plugins/github",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app",
+    "directory": "extensions/github"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

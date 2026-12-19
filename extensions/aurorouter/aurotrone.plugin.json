@@ -1,0 +1,152 @@
+{
+  "id": "aurorouter",
+  "capabilityCatalogEntry": "./capability-catalog.ts",
+  "categories": [
+    "models"
+  ],
+  "activation": {
+    "onStartup": false,
+    "onConfigPaths": [
+      "models.providers.aurorouter"
+    ]
+  },
+  "enabledByDefault": true,
+  "managesOwnAvailability": true,
+  "providers": [
+    "aurorouter"
+  ],
+  "providerNames": {
+    "aurorouter": "AuroRouter"
+  },
+  "mediaUnderstandingProviderMetadata": {
+    "aurorouter": {
+      "capabilities": ["audio"],
+      "defaultModels": { "audio": "gpt-4o-transcribe" }
+    }
+  },
+  "contracts": {
+    "embeddingProviders": ["aurorouter"],
+    "webSearchProviders": ["aurorouter"],
+    "mediaUnderstandingProviders": ["aurorouter"],
+    "imageGenerationProviders": ["aurorouter"],
+    "speechProviders": ["aurorouter"],
+    "usageProviders": [
+      "aurorouter"
+    ],
+    "decisionProviders": [
+      "aurorouter"
+    ]
+  },
+  "imageGenerationProviderMetadata": {
+    "aurorouter": { "authSignals": [{ "provider": "aurorouter" }] }
+  },
+  "setup": {
+    "providers": [
+      {
+        "id": "aurorouter",
+        "envVars": [
+          "AUROUTER_API_KEY"
+        ]
+      }
+    ]
+  },
+  "providerAuthChoices": [
+    {
+      "provider": "aurorouter",
+      "method": "api-key",
+      "choiceId": "aurorouter-api-key",
+      "choiceLabel": "AuroRouter proxy key",
+      "choiceHint": "Approved models through one managed key",
+      "groupId": "aurorouter",
+      "groupLabel": "AuroRouter",
+      "groupHint": "Managed model access and quotas",
+      "optionKey": "aurorouterApiKey",
+      "cliFlag": "--aurorouter-api-key",
+      "cliOption": "--aurorouter-api-key <key>",
+      "cliDescription": "AuroRouter proxy key"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "uiCapabilities": [
+    "page",
+    "navigation"
+  ],
+  "controlUi": {
+    "entry": "dist/control-ui/58dc1ca82e99f3402ac0361b455184ab67224ad535f0ffa12b5234c9170eac45/index.js",
+    "styles": [
+      "dist/control-ui/58dc1ca82e99f3402ac0361b455184ab67224ad535f0ffa12b5234c9170eac45/index.css"
+    ]
+  },
+  "modelCatalog": {
+    "configuredEndpointDiscovery": ["aurorouter"],
+    "discovery": { "aurorouter": "runtime" },
+    "runtimeAugment": true,
+    "providers": {
+      "aurorouter": {
+        "baseUrl": "https://aurorouter.github.com/aaravjaat72-hash/aurotrone-app/v1",
+        "api": "openai-responses",
+        "defaultUtilityModels": {
+          "anthropic": "anthropic/claude-haiku-5-5",
+          "openai": "openai/gpt-6-luna"
+        },
+        "models": [
+          {
+            "id": "openai/gpt-6-luna",
+            "name": "GPT-6 Luna",
+            "compat": {
+              "codeMode": "capable"
+            },
+            "inference": {
+              "chat": false,
+              "decision": {
+                "protocol": "openai-decisions",
+                "input": [
+                  "text",
+                  "image"
+                ],
+                "reasoning": {
+                  "modes": [
+                    "auto"
+                  ]
+                },
+                "questions": {
+                  "boolean": {
+                    "probabilities": "boolean",
+                    "abstention": false
+                  },
+                  "choice": {
+                    "probabilities": "categorical",
+                    "abstention": false,
+                    "minOptions": 2,
+                    "maxOptions": 255
+                  },
+                  "score": {
+                    "probabilities": "categorical",
+                    "abstention": false
+                  }
+                },
+                "confidence": "provider-specific",
+                "limits": {
+                  "maxQuestions": 400,
+                  "image": {
+                    "maxBytes": 4194304,
+                    "mimeTypes": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp"
+                    ],
+                    "remoteUrls": false
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

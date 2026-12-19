@@ -1,0 +1,26 @@
+import type { AurotroneConfig } from "../../config/types.aurotrone.js";
+import { getActiveSecretsRuntimeConfigSnapshot } from "../../secrets/runtime-state.js";
+import { getActiveRuntimeWebToolsMetadataFromState } from "../../secrets/runtime-web-tools-state.js";
+import type { RuntimeWebToolsMetadata } from "../../secrets/runtime-web-tools.types.js";
+
+type WebProviderKind = "fetch" | "search";
+
+export function resolveWebToolRuntimeContext<Kind extends WebProviderKind>(params: {
+  config?: AurotroneConfig;
+  runtimeMetadata?: RuntimeWebToolsMetadata[Kind];
+  kind: Kind;
+  lateBindRuntimeConfig?: boolean;
+}) {
+  const activeWebTools =
+    params.lateBindRuntimeConfig === true ? getActiveRuntimeWebToolsMetadataFromState() : null;
+  const runtimeMetadata = activeWebTools?.[params.kind] ?? params.runtimeMetadata;
+  const config =
+    params.lateBindRuntimeConfig === true
+      ? (getActiveSecretsRuntimeConfigSnapshot()?.config ?? params.config)
+      : params.config;
+  const providerSelectionId =
+    config?.tools?.web?.[params.kind]?.provider?.trim().toLowerCase() ||
+    runtimeMetadata?.selectedProvider ||
+    "";
+  return { config, providerSelectionId, runtimeMetadata };
+}

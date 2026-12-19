@@ -1,0 +1,28 @@
+{
+  "name": "@aurotrone/migrate-hermes",
+  "version": "2026.12.15",
+  "private": true,
+  "description": "Hermes to Aurotrone migration provider",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

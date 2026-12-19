@@ -1,0 +1,26 @@
+import { isNativeEmbedHost } from "../../app/native-web-chrome.ts";
+
+export type PluginsHubTab = "plugins" | "skills" | "skill-workshop" | "templates";
+
+export const PLUGINS_HUB_PANEL_ID = "plugins-hub-panel";
+
+export function pluginsHubTabsShown(): boolean {
+  return isNativeEmbedHost();
+}
+
+export function pluginsHubPanel(tab: PluginsHubTab) {
+  return pluginsHubTabsShown()
+    ? {
+        id: PLUGINS_HUB_PANEL_ID,
+        role: "tabpanel" as const,
+        "aria-labelledby": `plugins-tab-${tab}`,
+      }
+    : { id: PLUGINS_HUB_PANEL_ID };
+}
+
+export const PLUGINS_HUB_DOCS_URLS: Record<PluginsHubTab, string> = {
+  plugins: "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/plugins/manage-plugins",
+  skills: "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/skills",
+  "skill-workshop": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/tools/skill-workshop",
+  templates: "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/concepts/agents-and-templates",
+};

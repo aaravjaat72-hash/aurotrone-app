@@ -1,0 +1,15 @@
+{
+  "name": "@aurotrone/requesty-provider",
+  "version": "2026.12.15",
+  "description": "Aurotrone Requesty provider plugin.",
+  "type": "module",
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*"
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "private": true
+}

@@ -1,0 +1,33 @@
+// Shared iOS signing defaults for local development + CI.
+#include "../build/Version.xcconfig"
+
+AUROTRONE_IOS_DEFAULT_TEAM = FWJYW4S8P8
+AUROTRONE_IOS_SELECTED_TEAM = $(AUROTRONE_IOS_DEFAULT_TEAM)
+AUROTRONE_DEVELOPMENT_TEAM = $(AUROTRONE_IOS_SELECTED_TEAM)
+AUROTRONE_CODE_SIGN_STYLE = Automatic
+AUROTRONE_CODE_SIGN_IDENTITY = Apple Development
+AUROTRONE_CODE_SIGN_ENTITLEMENTS = Sources/Aurotrone.entitlements
+AUROTRONE_APP_BUNDLE_ID = ai.aurotronefoundation.app
+AUROTRONE_APP_GROUP_ID = group.ai.aurotronefoundation.app.shared
+AUROTRONE_WATCH_APP_BUNDLE_ID = ai.aurotronefoundation.app.watchkitapp
+AUROTRONE_ACTIVITY_WIDGET_BUNDLE_ID = ai.aurotronefoundation.app.activitywidget
+AUROTRONE_ACTIVITY_WIDGET_PROFILE =
+AUROTRONE_WATCH_APP_PROFILE =
+
+// Local contributors can override this by running scripts/ios-configure-signing.sh.
+// Keep include after defaults: xcconfig is evaluated top-to-bottom.
+#include? "../.local-signing.xcconfig"
+#include? "../LocalSigning.xcconfig"
+
+// Debug products install alongside release products and keep their app-group data separate.
+AUROTRONE_DEBUG_APP_BUNDLE_ID = $(AUROTRONE_APP_BUNDLE_ID).debug
+AUROTRONE_DEBUG_ACTIVITY_WIDGET_BUNDLE_ID = $(AUROTRONE_DEBUG_APP_BUNDLE_ID).activitywidget
+AUROTRONE_DEBUG_WATCH_APP_BUNDLE_ID = $(AUROTRONE_DEBUG_APP_BUNDLE_ID).watchkitapp
+AUROTRONE_DEBUG_APP_GROUP_ID = $(AUROTRONE_APP_GROUP_ID).debug
+
+CODE_SIGN_STYLE = $(AUROTRONE_CODE_SIGN_STYLE)
+CODE_SIGN_IDENTITY = $(AUROTRONE_CODE_SIGN_IDENTITY)
+DEVELOPMENT_TEAM = $(AUROTRONE_DEVELOPMENT_TEAM)
+
+// Let Xcode manage provisioning for the selected local team unless a local override pins one.
+PROVISIONING_PROFILE_SPECIFIER =

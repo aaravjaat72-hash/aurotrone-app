@@ -1,0 +1,225 @@
+profile: aurotrone-check
+# The Aurotrone wrapper selects Boat's 8-vCPU / 16-GB size for new leases.
+# Native Taskbox retains standard (4 vCPU / 8 GB); other providers keep their size.
+# Use `--provider aws` for direct AWS runner proof; `--provider azure` spends
+# the Azure-backed credit account (its coordinator has stalled under load).
+provider: boat
+class: standard
+asciiBox:
+  noEnv: true
+  noSnapshots: true
+  visibility: private
+capacity:
+  # Capacity policy applies to direct AWS/Azure VMs; Boat sizes use class.
+  # Keep explicit on-demand capacity
+  # instead of low-priority spot, whose regional quota is too small for broad
+  # maintainer proof or parallel Taskbox lanes.
+  market: on-demand
+  strategy: most-available
+  hints: true
+actions:
+  workflow: .github/workflows/taskbox-hydrate.yml
+  # Default AWS hydration uses local Actions replay. Use
+  # `taskbox actions hydrate --github-runner --job hydrate-github` when the
+  # hydrate job needs GitHub secrets, or `--github-runner --job
+  # hydrate-windows-daemon` for focused native Windows daemon proof.
+  job: hydrate
+  ref: main
+  runnerLabels:
+    - taskbox
+    - aurotrone
+  runnerVersion: latest
+  ephemeral: true
+blacksmith:
+  org: aurotrone
+  # Explicit Testbox proof uses 4 vCPUs; high-memory proof opts in by workflow.
+  workflow: .github/workflows/ci-check-testbox.yml
+  job: check
+  ref: main
+cache:
+  pnpm: true
+  npm: true
+  git: true
+  # Optional volumes apply only to providers with cache-volume support.
+  # Boat uses its lease-local disk and the hydration workflow's store fallback.
+  volumes:
+    - name: pnpm
+      key: aurotrone-linux-node24-pnpm
+      path: /var/cache/taskbox/pnpm
+      sizeGB: 80
+      required: false
+    - name: npm
+      key: aurotrone-linux-node24-npm
+      path: /var/cache/taskbox/npm
+      sizeGB: 40
+      required: false
+aws:
+  # Direct AWS launches need ec2:DescribeImages for automatic root sizing.
+  # Without it, specify the AMI and set TASKBOX_AWS_ROOT_GB to at least its root minimum.
+  # Brokered fixed-ID retries must match the original request. For the former
+  # 400 GiB default, retry with TASKBOX_AWS_ROOT_GB=400.
+  region: eu-west-1
+azure:
+  # The Aurotrone Azure subscription is reliable in eastus2; eastus rejects the
+  # same SKUs and can stall provisioning.
+  location: eastus2
+sync:
+  delete: true
+  checksum: false
+  gitSeed: true
+  fingerprint: true
+  baseRef: main
+  exclude:
+    - .artifacts
+    - .codex
+    - .DS_Store
+    - playwright-report
+    - test-results
+env:
+  allow:
+    - CI
+    - NODE_OPTIONS
+    # Shared test and build controls.
+    - AUROTRONE_BUILD_PRIVATE_QA
+    - AUROTRONE_E2E_SKIP_BUILD
+    - AUROTRONE_E2E_USE_PREBUILT_DIST
+    - AUROTRONE_E2E_VERBOSE
+    - AUROTRONE_E2E_WORKERS
+    - AUROTRONE_NODE_TEST_PLAN_CONTINUE_ON_FAILURE
+    - AUROTRONE_TESTBOX
+    - AUROTRONE_TESTBOX_REMOTE_RUN
+    - AUROTRONE_TEST_PROJECTS_PARALLEL
+    - AUROTRONE_TEST_PROJECTS_SERIAL
+    - AUROTRONE_TEST_WORKERS
+    - AUROTRONE_VITEST_MAX_WORKERS
+    - AUROTRONE_VITEST_NO_OUTPUT_TIMEOUT_MS
+    - AUROTRONE_VITEST_RUNTIME
+    # QA Lab and credential-lease controls.
+    - AUROTRONE_QA_CONVEX_ENDPOINT_PREFIX
+    - AUROTRONE_QA_CONVEX_SITE_URL
+    - AUROTRONE_QA_CREDENTIAL_ACQUIRE_TIMEOUT_MS
+    - AUROTRONE_QA_CREDENTIAL_HEARTBEAT_INTERVAL_MS
+    - AUROTRONE_QA_CREDENTIAL_HTTP_TIMEOUT_MS
+    - AUROTRONE_QA_CREDENTIAL_LEASE_TTL_MS
+    - AUROTRONE_QA_CREDENTIAL_OWNER_ID
+    - AUROTRONE_QA_CREDENTIAL_PAYLOAD_MAX_BYTES
+    - AUROTRONE_QA_CREDENTIAL_PAYLOAD_MAX_CHUNKS
+    - AUROTRONE_QA_CREDENTIAL_ROLE
+    - AUROTRONE_QA_CREDENTIAL_SOURCE
+    - AUROTRONE_QA_FORCE_RUNTIME
+    - AUROTRONE_QA_GATEWAY_HEAP_CHECKPOINTS
+    - AUROTRONE_QA_KEEP_TEMP
+    - AUROTRONE_QA_REDACT_PUBLIC_METADATA
+    - AUROTRONE_QA_SUITE_CONCURRENCY
+    - AUROTRONE_QA_SUITE_PROGRESS
+    - AUROTRONE_QA_SUITE_WORKER_START_STAGGER_MS
+    - AUROTRONE_QA_TRANSPORT_READY_TIMEOUT_MS
+    # Live model selection and budgets.
+    - AUROTRONE_LIVE_GATEWAY
+    - AUROTRONE_LIVE_GATEWAY_HEARTBEAT_MS
+    - AUROTRONE_LIVE_GATEWAY_MAX_MODELS
+    - AUROTRONE_LIVE_GATEWAY_MODELS
+    - AUROTRONE_LIVE_GATEWAY_MODEL_TIMEOUT_MS
+    - AUROTRONE_LIVE_GATEWAY_PROVIDERS
+    - AUROTRONE_LIVE_GATEWAY_SETUP_TIMEOUT_MS
+    - AUROTRONE_LIVE_GATEWAY_SMOKE
+    - AUROTRONE_LIVE_GATEWAY_STEP_TIMEOUT_MS
+    - AUROTRONE_LIVE_GATEWAY_THINKING
+    - AUROTRONE_LIVE_HEARTBEAT_MS
+    - AUROTRONE_LIVE_MAX_MODELS
+    - AUROTRONE_LIVE_MODELS
+    - AUROTRONE_LIVE_MODELS_JSON_TIMEOUT_MS
+    - AUROTRONE_LIVE_MODEL_CONCURRENCY
+    - AUROTRONE_LIVE_MODEL_FILE_PROBE
+    - AUROTRONE_LIVE_MODEL_IMAGE_PROBE
+    - AUROTRONE_LIVE_MODEL_TIMEOUT_MS
+    - AUROTRONE_LIVE_PROVIDERS
+    - AUROTRONE_LIVE_REQUIRE_PROFILE_KEYS
+    - AUROTRONE_LIVE_SETUP_TIMEOUT_MS
+    - AUROTRONE_LIVE_SETUP_TOKEN_MODEL
+    - AUROTRONE_LIVE_SETUP_TOKEN_PROFILE
+    - AUROTRONE_QA_LIVE_ANTHROPIC_SETUP_TOKEN_PROFILE
+    - AUROTRONE_LIVE_TEST
+    - AUROTRONE_LIVE_TEST_QUIET
+    - AUROTRONE_LIVE_TEST_TIMEOUT_MS
+    - AUROTRONE_LIVE_WRAPPER_HEARTBEAT_MS
+    # Docker E2E selection and resource budgets.
+    - AUROTRONE_DOCKER_ALL_BUILD
+    - AUROTRONE_DOCKER_ALL_CHUNK
+    - AUROTRONE_DOCKER_ALL_DOCKER_LIMIT
+    - AUROTRONE_DOCKER_ALL_DRY_RUN
+    - AUROTRONE_DOCKER_ALL_FAIL_FAST
+    - AUROTRONE_DOCKER_ALL_INCLUDE_OPENWEBUI
+    - AUROTRONE_DOCKER_ALL_LANES
+    - AUROTRONE_DOCKER_ALL_LANE_TIMEOUT_MS
+    - AUROTRONE_DOCKER_ALL_LIVE_LIMIT
+    - AUROTRONE_DOCKER_ALL_LIVE_MODE
+    - AUROTRONE_DOCKER_ALL_NPM_LIMIT
+    - AUROTRONE_DOCKER_ALL_PARALLELISM
+    - AUROTRONE_DOCKER_ALL_PREFLIGHT
+    - AUROTRONE_DOCKER_ALL_PROFILE
+    - AUROTRONE_DOCKER_ALL_RELEASE_PROFILE
+    - AUROTRONE_DOCKER_ALL_SERVICE_LIMIT
+    - AUROTRONE_DOCKER_ALL_START_STAGGER_MS
+    - AUROTRONE_DOCKER_ALL_TAIL_PARALLELISM
+    - AUROTRONE_DOCKER_ALL_WEIGHT_LIMIT
+    - AUROTRONE_E2E_COMMAND_TIMEOUT
+    - AUROTRONE_E2E_GIT_CHANNEL_TIMEOUT
+    - AUROTRONE_E2E_NPM_INSTALL_TIMEOUT
+    - AUROTRONE_SKIP_DOCKER_BUILD
+    # Mantis guest controls.
+    - AUROTRONE_MANTIS_REMOTE_COMMAND_TIMEOUT_SECONDS
+    - AUROTRONE_QA_SLACK_APPROVAL_CHECKPOINT_TIMEOUT_MS
+    - AUROTRONE_QA_SLACK_CHANNEL_ID
+    - AUROTRONE_QA_SLACK_TEAM_ID
+ssh:
+  user: taskbox
+  # Azure coordinator leases expose SSH on 22. The run wrapper can fall back
+  # from 2222, but `taskbox job run` hydrates via the configured port directly.
+  port: "22"
+jobs:
+  prewarm:
+    provider: boat
+    target: linux
+    class: fast
+    market: on-demand
+    ttl: 4h
+    idleTimeout: 90m
+    hydrate:
+      actions: true
+      waitTimeout: 20m
+    actions:
+      workflow: .github/workflows/taskbox-hydrate.yml
+      job: hydrate
+      ref: main
+    noSync: true
+    shell: true
+    command: "true"
+    stop: never
+  changed:
+    provider: boat
+    target: linux
+    class: fast
+    market: on-demand
+    ttl: 4h
+    idleTimeout: 90m
+    hydrate:
+      actions: true
+      waitTimeout: 20m
+    actions:
+      workflow: .github/workflows/taskbox-hydrate.yml
+      job: hydrate-node
+      ref: main
+    shell: true
+    command: |
+      set -euo pipefail
+      if ! git status --short >/dev/null 2>&1; then
+        rm -rf .git
+        git init -q
+        git add -A
+        if ! git diff --cached --quiet; then
+          git -c user.name=Aurotrone -c user.email=ci@aurotrone.local commit -q --no-gpg-sign -m remote-check-tree
+        fi
+      fi
+      env CI=1 corepack pnpm check --timed
+    stop: always

@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "AurotroneIroh"
+ffi_module_name = "AurotroneIrohFFI"
+
+[bindings.kotlin]
+package_name = "ai.aurotrone.iroh"
+cdylib_name = "aurotrone_iroh_ffi"

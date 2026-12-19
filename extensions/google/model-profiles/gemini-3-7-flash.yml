@@ -1,0 +1,20 @@
+apiVersion: agentprofiles.io/v2
+kind: AgentProfile
+metadata:
+  namespace: aurotrone
+  name: google-gemini-3-7-flash
+  sources:
+    - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/88f780305ece8ddd407decca77bbf6b55440e8b3/src/auto-reply/thinking.ts
+      revision: 88f780305ece8ddd407decca77bbf6b55440e8b3
+extends: aurotrone/base
+appliesTo:
+  providers: [google]
+  runtimes: [embedded]
+  tasks: [chat]
+spec:
+  common:
+    behavior:
+      chat:
+        defaults:
+          reasoning:
+            level: medium

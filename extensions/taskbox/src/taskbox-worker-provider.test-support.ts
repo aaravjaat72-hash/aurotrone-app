@@ -1,0 +1,154 @@
+import { syncBuiltinESMExports } from "node:module";
+import path from "node:path";
+import timers from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { resetPluginStateStoreForTests } from "aurotrone/plugin-sdk/plugin-state-test-runtime";
+import { closeAurotroneStateDatabaseAsync } from "aurotrone/plugin-sdk/sqlite-runtime-testing";
+import { useAutoCleanupTempDirTracker } from "aurotrone/plugin-sdk/test-env";
+import { afterEach, beforeEach, vi } from "vitest";
+import * as binaryDiscovery from "./taskbox-binary.js";
+import { ensureManagedTaskboxBinary } from "./taskbox-managed-binary.js";
+import * as processRunner from "./taskbox-process.js";
+import { taskboxState } from "./taskbox-state.test-support.js";
+import type { TaskboxCommandRunner } from "./taskbox-worker-command.js";
+import { createNodeBootstrapFixture } from "./taskbox-worker-node-enrollment.test-support.js";
+import { createTaskboxWorkerProvider } from "./taskbox-worker-provider.js";
+
+export const AUROTRONE_ROOT = path.resolve(path.sep, "workspace", "aurotrone");
+const WORKER_WALLPAPER_PATH = fileURLToPath(
+  new URL("../assets/aurotrone-worker-wallpaper.png", import.meta.url),
+);
+type ProviderDependencies = Parameters<typeof createTaskboxWorkerProvider>[0];
+export type ProviderFixtureDependencies = Partial<ProviderDependencies> & {
+  runCommand?: TaskboxCommandRunner;
+  sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
+  isExecutable?: (candidate: string) => boolean;
+};
+type Provider = ReturnType<typeof createTaskboxWorkerProvider>;
+export async function destroyAndWait(
+  provider: Pick<Provider, "destroy">,
+  lease: Parameters<Provider["destroy"]>[0],
+): Promise<void> {
+  await provider.destroy(lease);
+}
+
+export function createProviderFixtures(defaults: ProviderFixtureDependencies = {}) {
+  const providers = new Set<Provider>();
+  return {
+    providers,
+    createProvider: (dependencies: ProviderFixtureDependencies) => {
+      const { runCommand, sleep, isExecutable, ...options } = { ...defaults, ...dependencies };
+      if (runCommand) {
+        vi.spyOn(processRunner, "runTaskboxProcess").mockImplementation(runCommand);
+      }
+      if (sleep) {
+        vi.spyOn(timers, "setTimeout").mockImplementation(
+          async (milliseconds, value, timerOptions) => {
+            await sleep(milliseconds ?? 1, timerOptions?.signal);
+            return value;
+          },
+        );
+        syncBuiltinESMExports();
+      }
+      const sibling = path.resolve(AUROTRONE_ROOT, "../taskbox/bin/taskbox");
+      vi.spyOn(binaryDiscovery, "resolveTaskboxBinary").mockReturnValue(
+        isExecutable?.(sibling) ? sibling : "taskbox",
+      );
+      const provider = createTaskboxWorkerProvider({
+        state: taskboxState,
+        aurotroneRoot: AUROTRONE_ROOT,
+        wallpaperPath: WORKER_WALLPAPER_PATH,
+        ...options,
+      });
+      providers.add(provider);
+      return provider;
+    },
+  };
+}
+
+export function createProviderTestHarness(
+  defaults: ProviderFixtureDependencies = {},
+  statePrefix?: string,
+) {
+  const fixtures = createProviderFixtures(defaults);
+  const tempDirs = useAutoCleanupTempDirTracker((cleanup) =>
+    afterEach(async () => {
+      try {
+        await Promise.all([...fixtures.providers].map((provider) => provider.dispose()));
+      } finally {
+        fixtures.providers.clear();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        if (statePrefix) {
+          await closeAurotroneStateDatabaseAsync();
+          resetPluginStateStoreForTests();
+        }
+        vi.unstubAllEnvs();
+        syncBuiltinESMExports();
+        cleanup();
+      }
+    }),
+  );
+  beforeEach(() => {
+    vi.mocked(ensureManagedTaskboxBinary)
+      .mockReset()
+      .mockImplementation(async (params) => ({
+        binary: params?.binary ?? "taskbox",
+        version: "999.0.0",
+      }));
+    if (statePrefix) {
+      vi.stubEnv("AUROTRONE_STATE_DIR", tempDirs.make(statePrefix));
+    }
+  });
+  return { ...fixtures, tempDirs };
+}
+
+export { commandResult } from "../../test-support/command-result.test-support.js";
+
+export function nodeEnrollmentFixture(
+  setupCode: string,
+  displayName: string,
+  waitForDeviceId = async () => "device-1",
+) {
+  return {
+    mode: "connect" as const,
+    setupCode,
+    setupId: "setup-id",
+    aurotroneVersion: "2026.8.1",
+    nodeBootstrap: createNodeBootstrapFixture(),
+    displayName,
+    waitForDeviceId,
+  };
+}
+
+export const active = { status: "active", sharedHost: false };
+
+export function classProfile(
+  machineClass: string,
+  primary: Record<string, unknown> = {},
+  selectors: Record<string, unknown> = {},
+) {
+  return {
+    class: machineClass,
+    target: "linux",
+    architecture: "amd64",
+    primary: {
+      type: "native-8vcpu-16gb",
+      ...primary,
+    },
+    ...selectors,
+  };
+}
+
+function mappedCatalog(profiles: unknown[]) {
+  return { disposition: "mapped", profiles };
+}
+
+export function catalogJson(
+  provider: string,
+  targets: string[],
+  profiles: unknown[],
+  extra: Record<string, unknown> = {},
+) {
+  return JSON.stringify([{ provider, targets, classCatalog: mappedCatalog(profiles), ...extra }]);
+}

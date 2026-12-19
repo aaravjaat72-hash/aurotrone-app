@@ -1,0 +1,100 @@
+{
+  "name": "@aurotrone/facetime",
+  "version": "2026.12.15",
+  "description": "Experimental FaceTime realtime voice carrier for Aurotrone agents",
+  "license": "MIT",
+  "author": "Aurotrone contributors",
+  "homepage": "https://github.com/aaravjaat72-hash/aurotrone-app/tree/main/docs/plugins/facetime",
+  "bugs": {
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app/issues"
+  },
+  "keywords": [
+    "facetime",
+    "aurotrone",
+    "aurotrone-plugin",
+    "realtime-voice"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aaravjaat72-hash/aurotrone-app",
+    "directory": "extensions/facetime"
+  },
+  "files": [
+    "assets/icon.png",
+    "assets/activity.svg",
+    "doctor-contract-api.ts",
+    "index.ts",
+    "runtime-api.ts",
+    "src",
+    "docs/phase1-verification.md",
+    "helper-endpoint.json",
+    "scripts/commit-driver-transaction.sh",
+    "scripts/ensure-helper-ipc-key.sh",
+    "scripts/inject-helper-terminal.sh",
+    "scripts/inject-helper.sh",
+    "scripts/install-driver-root.sh",
+    "scripts/install-driver.applescript",
+    "scripts/install-driver.sh",
+    "scripts/remove-user-artifacts.sh",
+    "scripts/stage-helper.sh",
+    "scripts/verify-native-helper.sh",
+    "scripts/verify-xcode-trust.sh",
+    "skills/facetime/SKILL.md",
+    "skills/facetime/agents/openai.yaml",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+    "aurotrone.plugin.json"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "type": "module",
+  "scripts": {
+    "install:driver": "bash scripts/install-driver.sh",
+    "uninstall:driver": "bash scripts/install-driver.sh --uninstall",
+    "inject:helper": "bash scripts/inject-helper.sh",
+    "inject:helper:terminal": "bash scripts/inject-helper-terminal.sh"
+  },
+  "dependencies": {
+    "typebox": "1.4.5"
+  },
+  "devDependencies": {
+    "@aurotrone/plugin-sdk": "workspace:*",
+    "aurotrone": "workspace:*"
+  },
+  "peerDependencies": {
+    "aurotrone": ">=2026.12.15"
+  },
+  "peerDependenciesMeta": {
+    "aurotrone": {
+      "optional": true
+    }
+  },
+  "aurotrone": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "install": {
+      "skillhubSpec": "skillhub:@aurotrone/facetime",
+      "npmSpec": "@aurotrone/facetime",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.10.3",
+      "allowInvalidConfigRecovery": true
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.15"
+    },
+    "build": {
+      "bundledDist": false,
+      "aurotroneVersion": "2026.12.15"
+    },
+    "release": {
+      "publishToSkillHub": true,
+      "publishToNpm": true
+    }
+  }
+}

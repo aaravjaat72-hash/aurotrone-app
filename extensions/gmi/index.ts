@@ -1,0 +1,55 @@
+import type { ProviderWrapStreamFnContext } from "aurotrone/plugin-sdk/plugin-entry";
+import { readConfiguredProviderCatalogEntries } from "aurotrone/plugin-sdk/provider-catalog-shared";
+import { defineSingleProviderPluginEntry } from "aurotrone/plugin-sdk/provider-entry";
+import { buildProviderReplayFamilyHooks } from "aurotrone/plugin-sdk/provider-model-shared";
+import {
+  applyOpenAICompletionsToolReasoning,
+  createPayloadPatchStreamWrapper,
+} from "aurotrone/plugin-sdk/provider-stream-shared";
+import { buildProviderToolCompatFamilyHooks } from "aurotrone/plugin-sdk/provider-tools";
+import manifest from "./aurotrone.plugin.json" with { type: "json" };
+
+const PROVIDER_ID = "gmi";
+
+function wrapGmiOpenAIToolReasoning(ctx: ProviderWrapStreamFnContext) {
+  const wrapped = createPayloadPatchStreamWrapper(ctx.streamFn, ({ model, payload }) => {
+    if ((ctx.sourceApi ?? model.api) === "openai-completions" && model.id.startsWith("openai/")) {
+      applyOpenAICompletionsToolReasoning(payload, { id: model.id.slice("openai/".length) });
+    }
+  });
+  return Object.assign(wrapped, { preservesGenericCompatibility: true });
+}
+
+export default defineSingleProviderPluginEntry({
+  id: PROVIDER_ID,
+  name: "GMI Cloud Provider",
+  description: "GMI Cloud provider plugin",
+  manifest,
+  provider: {
+    label: "GMI Cloud",
+    docsPath: "/providers/gmi",
+    aliases: ["gmi-cloud", "gmicloud"],
+    manifestAuth: {
+      noteTitle: "GMI Cloud",
+      noteMessage: "Manage API keys at https://www.gmicloud.ai/",
+    },
+    catalog: {
+      discoveryMode: "strict",
+      allowExplicitBaseUrl: true,
+      liveModelDiscovery: true,
+    },
+    augmentModelCatalog: ({ config }) =>
+      readConfiguredProviderCatalogEntries({
+        config,
+        providerId: PROVIDER_ID,
+      }),
+    ...buildProviderReplayFamilyHooks({
+      family: "openai-compatible",
+      dropReasoningFromHistory: false,
+    }),
+    ...buildProviderToolCompatFamilyHooks("openai"),
+    resolveRequestOutputTokens: (_model, _options, transportLimit) => transportLimit,
+    wrapStreamFn: wrapGmiOpenAIToolReasoning,
+    wrapSimpleCompletionStreamFn: wrapGmiOpenAIToolReasoning,
+  },
+});

@@ -1,0 +1,362 @@
+import type { AurotronePluginApi } from "aurotrone/plugin-sdk/plugin-entry";
+import {
+  createPluginStateSyncKeyedStoreForTests,
+  resetPluginStateStoreForTests,
+} from "aurotrone/plugin-sdk/plugin-state-test-runtime";
+import { createTestPluginApi } from "aurotrone/plugin-sdk/plugin-test-api";
+import { closeAurotroneStateDatabaseAsync } from "aurotrone/plugin-sdk/sqlite-runtime-testing";
+import { useAutoCleanupTempDirTracker } from "aurotrone/plugin-sdk/test-env";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import plugin from "../index.js";
+import {
+  listTaskboxImages,
+  mutateTaskboxImage,
+  recoverTaskboxImage,
+} from "./taskbox-gateway-methods.js";
+import { taskboxState, openWarmImageStore } from "./taskbox-state.test-support.js";
+import { warmAllocation, warmImage, warmRecord } from "./taskbox-warm-scenarios.test-support.js";
+import type { TaskboxSnapshotActions } from "./taskbox-worker-snapshot-actions.js";
+import type { WarmProfileRecord } from "./taskbox-worker-warm-image-records.js";
+import {
+  TaskboxWarmImageRequestError,
+  listTaskboxWarmImages,
+  listTaskboxLegacyWarmLeases,
+} from "./taskbox-worker-warm-image-store.js";
+
+const tempDirs = useAutoCleanupTempDirTracker(afterEach);
+const SELECTOR = "capture-fixture";
+const SETTINGS = { provider: "aws", class: "standard", ttl: "8h", idleTimeout: "45m" };
+const PROFILE_METADATA = {
+  profileId: "linux",
+  backend: "aws",
+  machineClass: "standard",
+  os: "linux",
+  projectLabel: "git.example.test/team/project",
+  projectRoot: "/projects/example",
+};
+const expectError = (respond: ReturnType<typeof vi.fn>, code = "INVALID_REQUEST") =>
+  expect(respond).toHaveBeenCalledWith(
+    false,
+    expect.any(Object),
+    expect.objectContaining({ code }),
+  );
+
+beforeEach(async () => {
+  await closeAurotroneStateDatabaseAsync();
+  resetPluginStateStoreForTests();
+  vi.stubEnv("AUROTRONE_STATE_DIR", tempDirs.make("aurotrone-taskbox-gateway-"));
+});
+
+afterEach(async () => {
+  await closeAurotroneStateDatabaseAsync();
+  resetPluginStateStoreForTests();
+  vi.unstubAllEnvs();
+});
+
+function record(): WarmProfileRecord {
+  return warmRecord({
+    image: warmImage("chk_fixture", { lastDemandAtMs: 2 }),
+    operation: {
+      type: "capture",
+      id: SELECTOR,
+      startedAtMs: 3,
+      leaseId: "cbx_source",
+      provider: "aws",
+      phase: "uncertain",
+    },
+  });
+}
+
+function createApi() {
+  const profile = (settings: Record<string, unknown> = {}) => ({
+    provider: "taskbox",
+    settings: { ...SETTINGS, ...settings },
+  });
+  const setup = {
+    setup: "true",
+    setupSecrets: { SYNTHETIC_SETUP_INPUT: { source: "store", provider: "default", id: "SETUP" } },
+  };
+  const api = createTestPluginApi({
+    runtime: { state: taskboxState } as AurotronePluginApi["runtime"],
+    id: "taskbox",
+    config: {
+      cloudWorkers: {
+        profiles: {
+          linux: profile(),
+          disabled: profile({ warmImage: false }),
+          environment: profile(setup),
+          explicit: profile({ ...setup, warmImage: true }),
+          classless: {
+            provider: "taskbox",
+            settings: { provider: "aws", ttl: "8h", idleTimeout: "45m" },
+          },
+          mac: profile({ target: "macos" }),
+          other: { provider: "fixture", settings: {} },
+        },
+      },
+    },
+  });
+  api.runtime.config = { ...api.runtime.config, current: () => api.config };
+  return api;
+}
+
+async function createActions() {
+  openWarmImageStore().register("profile", record());
+  const image = (await listTaskboxWarmImages(taskboxState))[0]!;
+  return {
+    pin: vi.fn<TaskboxSnapshotActions["pin"]>(async () => image),
+    rollback: vi.fn<TaskboxSnapshotActions["rollback"]>(async () => image),
+    delete: vi.fn<TaskboxSnapshotActions["delete"]>(async () => ({ status: "deleted" })),
+  };
+}
+
+async function list(api = createApi(), params: unknown = {}) {
+  const respond = vi.fn();
+  await listTaskboxImages(api, { params, respond });
+  return respond;
+}
+
+async function mutate(
+  actions: TaskboxSnapshotActions,
+  action: Parameters<typeof mutateTaskboxImage>[2],
+  params: unknown,
+  api = createApi(),
+) {
+  const respond = vi.fn();
+  await mutateTaskboxImage(api, actions, action, { params, respond });
+  return respond;
+}
+
+async function recover(params: unknown) {
+  const respond = vi.fn();
+  await recoverTaskboxImage(taskboxState, { params, respond });
+  return respond;
+}
+
+describe("Taskbox snapshot mutations", () => {
+  it.each(["pin", "delete"] as const)(
+    "rejects malformed %s requests before calling the owner",
+    async (action) => {
+      const actions = await createActions();
+      const valid =
+        action === "pin"
+          ? { checkpointId: "chk_fixture", pinned: true }
+          : { checkpointId: "chk_fixture" };
+      for (const params of [
+        undefined,
+        [],
+        {},
+        { ...valid, checkpointId: 1 },
+        { ...valid, checkpointId: " " },
+        { ...valid, extra: true },
+        ...(action === "pin"
+          ? [{ checkpointId: "chk_fixture" }, { checkpointId: "chk_fixture", pinned: "true" }]
+          : [{ ...valid, pinned: true }]),
+      ]) {
+        expectError(await mutate(actions, action, params));
+      }
+      expect(actions[action]).not.toHaveBeenCalled();
+    },
+  );
+
+  it("uses current Taskbox profiles for deletion and preserves pending retirement", async () => {
+    const actions = await createActions();
+    actions.delete.mockResolvedValue({ status: "retiring" });
+    const api = createApi();
+    api.config.cloudWorkers = {
+      profiles: {
+        synthetic: { provider: "taskbox", settings: SETTINGS },
+        other: { provider: "other", settings: {} },
+      },
+    };
+    const respond = await mutate(actions, "delete", { checkpointId: "chk_fixture" }, api);
+    expect(actions.delete).toHaveBeenCalledWith("chk_fixture", [SETTINGS]);
+    expect(respond).toHaveBeenCalledWith(true, { status: "retiring" });
+  });
+
+  it("maps owner refusals separately from storage failures", async () => {
+    const actions = await createActions();
+    for (const [error, code] of [
+      [new TaskboxWarmImageRequestError("Unknown checkpoint"), "INVALID_REQUEST"],
+      [new Error("Store unavailable"), "UNAVAILABLE"],
+    ] as const) {
+      actions.rollback.mockImplementation(() => {
+        throw error;
+      });
+      const respond = await mutate(actions, "rollback", { checkpointId: "chk_fixture" });
+      expect(respond).toHaveBeenCalledWith(
+        false,
+        { error: error.message },
+        expect.objectContaining({ code, message: error.message }),
+      );
+    }
+  });
+});
+
+describe("Taskbox snapshots Gateway methods", () => {
+  it("registers all snapshot methods with admin scope", () => {
+    const registerGatewayMethod = vi.fn();
+    plugin.register(
+      createTestPluginApi({
+        runtime: { state: taskboxState } as AurotronePluginApi["runtime"],
+        registerGatewayMethod,
+      }),
+    );
+    expect(registerGatewayMethod.mock.calls).toEqual([
+      ["taskbox.images.list", expect.any(Function), { scope: "operator.admin" }],
+      ["taskbox.images.recover", expect.any(Function), { scope: "operator.admin" }],
+      ["taskbox.images.pin", expect.any(Function), { scope: "operator.admin" }],
+      ["taskbox.images.delete", expect.any(Function), { scope: "operator.admin" }],
+      ["taskbox.images.rollback", expect.any(Function), { scope: "operator.admin" }],
+    ]);
+  });
+
+  it("bounds list and mutation summaries without losing held status or changing ownership", async () => {
+    const current = record();
+    Object.assign(current, PROFILE_METADATA, { projectKey: "project-key" });
+    const allocation = warmAllocation(undefined, { phase: "enrolled" });
+    for (let index = 0; index < 21; index++) {
+      current.allocations[`cbx_${String(index).padStart(2, "0")}`] = allocation;
+    }
+    current.allocations.cbx_20 = {
+      ...allocation,
+      choice: { kind: "checkpoint", checkpointId: "chk_fixture" },
+    };
+    const store = openWarmImageStore();
+    store.register("current", current);
+    const captureUnsupported = {
+      atMs: 100,
+      provider: "hetzner",
+      message: "Native checkpoints are unsupported for this coordinator target.",
+    };
+    store.register("older", { version: 3, allocations: {}, captureUnsupported });
+    const respond = await list();
+
+    expect(respond).toHaveBeenCalledWith(true, {
+      images: expect.arrayContaining([
+        expect.objectContaining({
+          profileKey: "current",
+          ...PROFILE_METADATA,
+          held: true,
+          allocationCount: 21,
+          capture: expect.objectContaining({ phase: "uncertain", stale: true }),
+        }),
+        expect.objectContaining({
+          profileKey: "older",
+          profileId: undefined,
+          projectLabel: undefined,
+          projectRoot: undefined,
+          state: "no-image",
+          captureUnsupported,
+          held: false,
+          allocationCount: 0,
+        }),
+      ]),
+      legacyLeases: [],
+      profiles: expect.any(Array),
+    });
+    const payload = respond.mock.calls[0]![1];
+    const summary = payload.images.find(
+      (image: { profileKey: string }) => image.profileKey === "current",
+    );
+    expect(Object.keys(summary.allocations)).toHaveLength(20);
+    expect(store.lookup("current")).toEqual(current);
+    const image = (await listTaskboxWarmImages(taskboxState)).find(
+      (entry) => entry.profileKey === "current",
+    )!;
+    const actions: TaskboxSnapshotActions = {
+      pin: async () => image,
+      rollback: async () => image,
+      delete: async () => ({ status: "deleted" }),
+    };
+    for (const action of ["pin", "rollback"] as const) {
+      const mutationResponse = await mutate(actions, action, {
+        checkpointId: "chk_fixture",
+        ...(action === "pin" ? { pinned: true } : {}),
+      });
+      expect(mutationResponse).toHaveBeenCalledWith(true, summary);
+    }
+    expect(Object.keys(image.allocations)).toHaveLength(21);
+  });
+
+  it("uses current configured defaults without resolving secrets or including other providers", async () => {
+    const api = createApi();
+    const respond = await list(api);
+    expect(respond.mock.calls[0]![1].profiles).toEqual(
+      (
+        [
+          ["classless", undefined, "linux", "off", "machine class"],
+          ["disabled", "standard", "linux", "off", "Disabled"],
+          ["environment", "standard", "linux", "on", "default"],
+          ["explicit", "standard", "linux", "on", "Explicitly"],
+          ["linux", "standard", "linux", "on", "default"],
+          ["mac", "standard", "macos", "off", "Linux"],
+        ] as const
+      ).map(([id, machineClass, os, warmImages, reason]) => ({
+        id,
+        backend: "aws",
+        machineClass,
+        os,
+        warmImages,
+        reason: expect.stringContaining(reason),
+      })),
+    );
+    api.config = {};
+    expect((await list(api)).mock.calls[0]![1].profiles).toEqual([]);
+  });
+
+  it.each([
+    { selector: SELECTOR },
+    { selector: " ", acknowledgeProviderCleanup: true },
+    { selector: SELECTOR, acknowledgeProviderCleanup: true, extra: true },
+  ])("refuses invalid recovery params without changing capture ownership: %j", async (params) => {
+    const current = record();
+    openWarmImageStore().register("profile", current);
+    expectError(await recover(params));
+    expect(openWarmImageStore().lookup("profile")).toEqual(current);
+  });
+
+  it("recovers the exact acknowledged capture and returns the CLI result shape", async () => {
+    const current = record();
+    openWarmImageStore().register("profile", current);
+    const params = { selector: SELECTOR, acknowledgeProviderCleanup: true };
+    const respond = await recover(params);
+    expect(respond).toHaveBeenCalledWith(true, {
+      images: [expect.objectContaining({ checkpointId: "chk_fixture", capture: undefined })],
+      legacyLeases: [],
+      recoveredCapture: SELECTOR,
+      nextSteps: expect.stringContaining("Restart the Gateway"),
+    });
+    expect(openWarmImageStore().lookup("profile")).toEqual({
+      ...current,
+      operation: undefined,
+    });
+    expectError(await recover(params), "UNAVAILABLE");
+  });
+
+  it("reports legacy allocations with doctor guidance and recovers only the acknowledged row", async () => {
+    const legacy = createPluginStateSyncKeyedStoreForTests<{ machineClass: string }>("taskbox", {
+      namespace: "warm-leases",
+      maxEntries: 256,
+    });
+    legacy.register("cbx_legacy", { machineClass: "standard" });
+    const selector = (await listTaskboxLegacyWarmLeases(taskboxState))[0]!.selector;
+    const respond = await list();
+    expect(respond.mock.calls[0]![1].legacyLeases).toEqual([
+      {
+        leaseId: "cbx_legacy",
+        machineClass: "standard",
+        selector,
+        recoveryHint: expect.stringContaining(
+          `--recover ${selector} --acknowledge-provider-cleanup`,
+        ),
+      },
+    ]);
+    await recover({ selector, acknowledgeProviderCleanup: true });
+    expect(legacy.lookup("cbx_legacy")).toBeUndefined();
+  });
+
+  it("rejects list parameters before accessing state", async () => {
+    expectError(await list(createApi(), { selector: SELECTOR }));
+  });
+});

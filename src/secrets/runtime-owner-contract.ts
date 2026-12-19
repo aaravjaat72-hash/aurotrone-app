@@ -1,0 +1,65 @@
+import { stableStringify } from "@aurotrone/normalization-core";
+import { sha256Hex } from "@aurotrone/normalization-core/node-crypto";
+import type { AurotroneConfig } from "../config/types.aurotrone.js";
+import { parseSecretRef } from "../config/types.secrets.js";
+import { secretRefKey } from "./ref-contract.js";
+import { isRecord } from "./shared.js";
+
+type SecretDefaults = NonNullable<AurotroneConfig["secrets"]>["defaults"];
+
+export function canonicalizeSecretRefsForOwnerContract(
+  value: unknown,
+  defaults: SecretDefaults | undefined,
+): unknown {
+  const ref = parseSecretRef(value, defaults);
+  if (ref) {
+    return { secretRef: secretRefKey(ref) };
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry) => canonicalizeSecretRefsForOwnerContract(entry, defaults));
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      canonicalizeSecretRefsForOwnerContract(entry, defaults),
+    ]),
+  );
+}
+
+export function digestSecretOwnerContract(value: unknown): string {
+  return sha256Hex(stableStringify(value));
+}
+
+export function combineSecretOwnerContractDigests(digests: readonly string[]): string | undefined {
+  const unique = [...new Set(digests)].toSorted();
+  return unique.length > 0 ? digestSecretOwnerContract(unique) : undefined;
+}
+
+export function digestRuntimeWebOwnerContract(params: {
+  scopePath: string;
+  configuredProvider?: string;
+  toolConfig: unknown;
+  providers: Array<{ id: string; pluginId?: string }>;
+  providerId: string;
+  sourceConfig: AurotroneConfig;
+}): string {
+  const provider = params.providers.find((entry) => entry.id === params.providerId);
+  const pluginId = provider?.pluginId;
+  return digestSecretOwnerContract(
+    canonicalizeSecretRefsForOwnerContract(
+      {
+        scopePath: params.scopePath,
+        configuredProvider: params.configuredProvider,
+        toolConfig: params.toolConfig,
+        provider,
+        pluginConfig: pluginId
+          ? params.sourceConfig.plugins?.entries?.[pluginId]?.config
+          : undefined,
+      },
+      params.sourceConfig.secrets?.defaults,
+    ),
+  );
+}
