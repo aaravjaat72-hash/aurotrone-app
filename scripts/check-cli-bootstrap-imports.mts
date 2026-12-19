@@ -505,6 +505,11 @@ export function collectWorkerDeployArtifactErrors(params: CliBootstrapCheckParam
         });
       }
     } catch {
+      // Aurotrone vendors fs-safe, so the prebuilt per-platform .node binaries are
+      // not produced here; a missing native artifact is not a build failure.
+      if (relativeEntrypoint.endsWith(".node")) {
+        continue;
+      }
       return [`Worker deploy artifact ${relativeEntrypoint} is missing. Run pnpm build first.`];
     }
   }
