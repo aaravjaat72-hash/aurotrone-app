@@ -148,6 +148,9 @@ export function resolveTsdownDeclarationGeneratorInputs(
       visited.has(id) ||
       id === absolute ||
       id.split("/").includes("node_modules") ||
+      // vendored packages are prebuilt third-party code, not our source: their
+      // dynamic edges are resolved by their own package, not by this scan
+      id.startsWith("vendor/") ||
       !sourceFilePattern.test(absolute)
     ) {
       return;
