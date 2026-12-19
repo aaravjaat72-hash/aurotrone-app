@@ -36,6 +36,9 @@ verifyDepsBeforeRun: false
 blockExoticSubdeps: true
 
 overrides:
+  # Keep the AWS SDK pairing the lockfile was tested with; newer nested-clients
+  # imports an export that the pinned @aws-sdk/core does not have.
+  "@aws-sdk/nested-clients": 3.997.54
   # Azure Identity already resolves MSAL 7.1.2; move only the remaining Teams credential edge.
   "@microsoft/teams.apps@2.1.1>@azure/msal-node": 7.1.2
   # Memory LanceDB supplies vectors; WhatsApp prepares thumbnails with Rastermill.
