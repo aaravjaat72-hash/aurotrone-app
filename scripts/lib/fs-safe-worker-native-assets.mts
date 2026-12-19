@@ -13,6 +13,11 @@ const nativeLoad =
   "const loaded = runNativeInitialization(() => require(nativePackageForTarget(target)));";
 
 async function resolveWorkerNativePins(rootDir: string, manifestPath: string, optional = false) {
+  // Aurotrone vendors fs-safe as a workspace package, so there are no published
+  // platform binaries to pin; the worker falls back to the pure-JS path.
+  if (await fs.access(path.join(rootDir, "vendor/fs-safe/package.json")).then(() => true, () => false)) {
+    return [];
+  }
   const lockPath = path.join(rootDir, "pnpm-lock.yaml");
   let manifestSource: string;
   let lockSource: string;
