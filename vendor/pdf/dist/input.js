@@ -1,0 +1,178 @@
+import { concatBytes } from "./bytes.js";
+import { PdfBudgetError, PdfError, PdfFormatError } from "./errors.js";
+export async function normalizePdfInput(input, options = {}) {
+    if (input instanceof Uint8Array) {
+        return input;
+    }
+    if (input instanceof ArrayBuffer) {
+        return new Uint8Array(input);
+    }
+    if (typeof Blob !== "undefined" && input instanceof Blob) {
+        return new Uint8Array(await input.arrayBuffer());
+    }
+    if (input instanceof URL) {
+        return readUrl(input, options);
+    }
+    if (typeof input === "string") {
+        return readStringInput(input, options);
+    }
+    throw new PdfFormatError("Unsupported PDF input type");
+}
+async function readStringInput(input, options) {
+    const url = parseAbsoluteUrl(input);
+    if (url && isSupportedUrlProtocol(url.protocol)) {
+        return readUrl(url, options);
+    }
+    if (url && !isNodeRuntime()) {
+        throw new PdfFormatError(`Unsupported PDF URL protocol: ${url.protocol}`);
+    }
+    if (!isNodeRuntime()) {
+        throw new PdfFormatError("Browser string PDF inputs must be URLs");
+    }
+    return readNodeFile(input);
+}
+const defaultFetchTimeoutMs = 30_000;
+const defaultFetchMaxBytes = 0;
+const maxTimerMs = 2_147_483_647;
+async function readUrl(url, options) {
+    if (url.protocol === "file:" && isNodeRuntime()) {
+        const { fileURLToPath } = await import("node:url");
+        return readNodeFile(fileURLToPath(url));
+    }
+    if (!["http:", "https:", "data:"].includes(url.protocol)) {
+        throw new PdfFormatError(`Unsupported PDF URL protocol: ${url.protocol}`);
+    }
+    const timeoutMs = fetchLimit("fetchTimeoutMs", options.fetchTimeoutMs, defaultFetchTimeoutMs, maxTimerMs);
+    const maxBytes = fetchLimit("fetchMaxBytes", options.fetchMaxBytes, defaultFetchMaxBytes, Number.MAX_SAFE_INTEGER);
+    const controller = new AbortController();
+    let timedOut = false;
+    let timeout;
+    const abortFromCaller = () => controller.abort(options.signal?.reason);
+    if (options.signal?.aborted) {
+        abortFromCaller();
+    }
+    else {
+        options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+    }
+    if (timeoutMs > 0 && !controller.signal.aborted) {
+        timeout = setTimeout(() => {
+            if (controller.signal.aborted) {
+                return;
+            }
+            timedOut = true;
+            controller.abort();
+        }, timeoutMs);
+    }
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) {
+            throw new PdfFormatError(`Failed to fetch PDF from ${url.href}: ${response.status} ${response.statusText}`);
+        }
+        return await readResponseBytes(url, response, maxBytes);
+    }
+    catch (error) {
+        // Stop unread error responses as well as failed body reads.
+        controller.abort();
+        if (error instanceof PdfError) {
+            throw error;
+        }
+        if (timedOut) {
+            throw new PdfFormatError(`Timed out fetching PDF from ${url.href} after ${timeoutMs}ms`, { cause: error });
+        }
+        if (options.signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+            throw new PdfFormatError(`Aborted fetching PDF from ${url.href}`, { cause: error });
+        }
+        throw new PdfFormatError(`Failed to fetch PDF from ${url.href}`, { cause: error });
+    }
+    finally {
+        if (timeout !== undefined) {
+            clearTimeout(timeout);
+        }
+        options.signal?.removeEventListener("abort", abortFromCaller);
+    }
+}
+function fetchLimit(name, value, fallback, maximum) {
+    if (value === undefined) {
+        return fallback;
+    }
+    if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
+        throw new PdfFormatError(`${name} must be an integer between 0 and ${maximum}`);
+    }
+    return value;
+}
+async function readResponseBytes(url, response, maxBytes) {
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    const declared = parseContentLength(response.headers.get("content-length"));
+    if (maxBytes > 0 && declared !== undefined && declared > maxBytes) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new PdfBudgetError("fetchMaxBytes", declared, `PDF response from ${url.href} exceeds the ${maxBytes}-byte fetch budget`);
+    }
+    if (maxBytes === 0) {
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    return readCappedBody(url, response, maxBytes);
+}
+async function readCappedBody(url, response, maxBytes) {
+    if (!response.body) {
+        return new Uint8Array();
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+            received += value.byteLength;
+            if (received > maxBytes) {
+                await reader.cancel().catch(() => undefined);
+                throw new PdfBudgetError("fetchMaxBytes", received, `PDF response from ${url.href} exceeds the ${maxBytes}-byte fetch budget`);
+            }
+            chunks.push(value);
+        }
+    }
+    finally {
+        reader.releaseLock();
+    }
+    return concatBytes(chunks, received);
+}
+function parseContentLength(header) {
+    if (header === null || header === "") {
+        return undefined;
+    }
+    if (!/^\d+$/.test(header)) {
+        return undefined;
+    }
+    // Larger decimal values (including Infinity) exceed every supported budget.
+    return Number(header);
+}
+function isSupportedUrlProtocol(protocol) {
+    return ["file:", "http:", "https:", "data:"].includes(protocol);
+}
+async function readNodeFile(filePath) {
+    try {
+        const { readFile } = await import("node:fs/promises");
+        return new Uint8Array(await readFile(filePath));
+    }
+    catch (error) {
+        throw new PdfFormatError(`Failed to read PDF file: ${filePath}`, { cause: error });
+    }
+}
+function parseAbsoluteUrl(input) {
+    if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(input)) {
+        return undefined;
+    }
+    try {
+        return new URL(input);
+    }
+    catch {
+        return undefined;
+    }
+}
+function isNodeRuntime() {
+    return typeof process === "object" && Boolean(process.versions?.node);
+}

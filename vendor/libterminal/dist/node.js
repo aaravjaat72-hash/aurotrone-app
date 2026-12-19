@@ -1,0 +1,251 @@
+import { LibterminalError, assertTerminalSize } from "./index.js";
+import { t as AsyncByteQueue } from "./byte-queue-DHhD6mVL.js";
+import { n as abortedResult, t as abortPromise } from "./abort-D8LXp2iH.js";
+import { t as GHOSTTY_ASSET_PATHS } from "./ghostty-assets-DI9Ld9zI.js";
+import fs from "node:fs/promises";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+// src/node.ts
+const textEncoder = new TextEncoder();
+const ghosttyAssetPaths = new Set(Object.values(GHOSTTY_ASSET_PATHS));
+async function loadNodePtyDriver() {
+	await ensureNodePtySpawnHelperExecutable();
+	try {
+		const module = await import("node-pty");
+		return { spawn: (command, args, options) => module.spawn(command, args, {
+			name: options.name,
+			cols: options.columns,
+			rows: options.rows,
+			cwd: options.cwd,
+			env: options.env
+		}) };
+	} catch (cause) {
+		throw new LibterminalError("pty_unavailable", "node-pty is unavailable", { cause });
+	}
+}
+async function spawnLocalPty(options) {
+	throwIfAborted(options.signal);
+	const size = assertTerminalSize(options.size ?? {
+		columns: 120,
+		rows: 34
+	});
+	const outputBufferBytes = options.outputBufferBytes ?? 1048576;
+	if (!Number.isSafeInteger(outputBufferBytes) || outputBufferBytes < 1) throw new RangeError("outputBufferBytes must be a positive safe integer");
+	const output = new AsyncByteQueue(outputBufferBytes);
+	const driver = options.driver ?? await loadNodePtyDriver();
+	throwIfAborted(options.signal);
+	const inputDecoder = new TextDecoder();
+	const terminal = driver.spawn(options.command, options.args ?? [], {
+		name: options.name ?? process.env.TERM ?? "xterm-256color",
+		columns: size.columns,
+		rows: size.rows,
+		cwd: options.cwd,
+		env: options.env ?? currentEnvironment()
+	});
+	let inputClosed = false;
+	const flushInput = () => {
+		if (inputClosed) return;
+		inputClosed = true;
+		const decoded = inputDecoder.decode();
+		if (decoded) terminal.write(decoded);
+	};
+	const kill = (signal) => {
+		try {
+			flushInput();
+		} finally {
+			terminal.kill(signal);
+		}
+	};
+	const dataSubscription = terminal.onData((data) => {
+		const bytes = textEncoder.encode(data);
+		const droppedBytes = output.enqueue(bytes, "drop-oldest");
+		if (droppedBytes > 0) options.onOutputDrop?.(droppedBytes);
+		options.onOutput?.(bytes.slice());
+	});
+	let exitSubscription;
+	const exit = new Promise((resolve) => {
+		exitSubscription = terminal.onExit(({ exitCode, signal }) => {
+			dataSubscription.dispose();
+			exitSubscription.dispose();
+			inputClosed = true;
+			output.close();
+			resolve({
+				code: exitCode,
+				signal: signal ?? null
+			});
+		});
+	});
+	const abort = () => kill();
+	options.signal?.addEventListener("abort", abort, { once: true });
+	exit.finally(() => options.signal?.removeEventListener("abort", abort));
+	return {
+		output,
+		exit,
+		write: async (bytes) => {
+			if (inputClosed) throw new LibterminalError("transport_closed", "PTY input is closed");
+			const decoded = inputDecoder.decode(bytes, { stream: true });
+			if (decoded) terminal.write(decoded);
+		},
+		resize: async (nextSize) => {
+			assertTerminalSize(nextSize);
+			terminal.resize(nextSize.columns, nextSize.rows);
+		},
+		close: async () => kill(),
+		kill
+	};
+}
+async function attachLocalStdio(terminal, options) {
+	if (options?.signal?.aborted) {
+		await terminal.close("aborted");
+		return;
+	}
+	const stdin = options?.stdin ?? process.stdin;
+	const stdout = options?.stdout ?? process.stdout;
+	const output = terminal.output[Symbol.asyncIterator]();
+	const aborted = abortPromise(options?.signal);
+	const previousRaw = stdin.isTTY ? stdin.isRaw : false;
+	const previousFlowing = stdin.readableFlowing;
+	let rejectFailure;
+	const failure = new Promise((_, reject) => {
+		rejectFailure = reject;
+	});
+	failure.catch(noop);
+	const waitForOperation = (operation) => aborted ? Promise.race([
+		aborted.promise,
+		operation,
+		failure
+	]) : Promise.race([operation, failure]);
+	const waitForCleanup = (operation) => aborted ? Promise.race([aborted.promise, operation]) : operation;
+	let pendingInput = Promise.resolve();
+	const writeInput = (data) => {
+		const bytes = typeof data === "string" ? textEncoder.encode(data) : new Uint8Array(data);
+		pendingInput = pendingInput.then(async () => {
+			if (!options?.signal?.aborted) await terminal.write?.(bytes);
+		});
+		pendingInput.catch(rejectFailure);
+	};
+	const resize = async () => {
+		if (options?.signal?.aborted) return;
+		const size = terminalSize(stdout);
+		await terminal.resize?.(size);
+		if (!options?.signal?.aborted) options?.onResize?.(size);
+	};
+	let pendingResize = Promise.resolve();
+	const handleResize = () => {
+		pendingResize = pendingResize.then(resize);
+		pendingResize.catch(rejectFailure);
+	};
+	const abort = () => void terminal.close("aborted").catch(() => void 0);
+	let stdoutErrorSeen = false;
+	let retainingOutputError = false;
+	const handleStdoutError = (error) => {
+		stdoutErrorSeen = true;
+		rejectFailure(error);
+		if (retainingOutputError) releasePendingOutputError();
+	};
+	function releasePendingOutputError() {
+		stdout.off("error", handleStdoutError);
+		stdout.off("close", releasePendingOutputError);
+	}
+	if (stdin.isTTY) {
+		stdin.setRawMode(true);
+		stdin.resume();
+	}
+	stdin.on("data", writeInput);
+	stdin.on("error", rejectFailure);
+	stdout.on("resize", handleResize);
+	stdout.on("error", handleStdoutError);
+	options?.signal?.addEventListener("abort", abort, { once: true });
+	let outputCompleted = false;
+	let pendingOutput;
+	try {
+		pendingResize = resize();
+		if (await waitForOperation(pendingResize) === abortedResult) return;
+		for (;;) {
+			const next = await waitForOperation(output.next());
+			if (next === abortedResult || next.done) {
+				outputCompleted = next !== abortedResult;
+				break;
+			}
+			pendingOutput = writeToStream(stdout, next.value);
+			if (await waitForOperation(pendingOutput) === abortedResult) break;
+			pendingOutput = void 0;
+		}
+	} finally {
+		stdin.off("data", writeInput);
+		stdin.off("error", rejectFailure);
+		stdout.off("resize", handleResize);
+		if (pendingOutput) {
+			retainingOutputError = true;
+			const outputClosedBeforeSettlement = stdout.closed;
+			stdout.once("close", releasePendingOutputError);
+			pendingOutput.then(releasePendingOutputError, () => {
+				if (stdoutErrorSeen || outputClosedBeforeSettlement) releasePendingOutputError();
+			});
+		} else stdout.off("error", handleStdoutError);
+		try {
+			if (!outputCompleted) {
+				const returned = output.return?.();
+				if (options?.signal?.aborted) Promise.resolve(returned).catch(noop);
+				else await waitForCleanup(Promise.resolve(returned));
+			}
+			await waitForCleanup(pendingResize);
+		} finally {
+			aborted?.dispose();
+			options?.signal?.removeEventListener("abort", abort);
+			if (stdin.isTTY) stdin.setRawMode(previousRaw);
+			if (previousFlowing !== true) stdin.pause();
+		}
+	}
+}
+async function ensureNodePtySpawnHelperExecutable() {
+	if (process.platform === "win32") return;
+	let packageRoot;
+	try {
+		packageRoot = path.dirname(path.dirname(fileURLToPath(import.meta.resolve("node-pty"))));
+	} catch {
+		return;
+	}
+	for (const candidate of [path.join(packageRoot, "build", "Release", "spawn-helper"), path.join(packageRoot, "prebuilds", `${process.platform}-${process.arch}`, "spawn-helper")]) try {
+		await fs.chmod(candidate, 493);
+		return;
+	} catch {}
+}
+async function readGhosttyAsset(pathname) {
+	if (!ghosttyAssetPaths.has(pathname)) return null;
+	const isWasm = pathname === GHOSTTY_ASSET_PATHS.wasm;
+	let assetPath = fileURLToPath(import.meta.resolve(isWasm ? "ghostty-web/ghostty-vt.wasm" : "ghostty-web"));
+	if (pathname === GHOSTTY_ASSET_PATHS.browserExternal) assetPath = await findBrowserExternalAsset(path.dirname(assetPath));
+	return {
+		body: await fs.readFile(assetPath),
+		contentType: isWasm ? "application/wasm" : "text/javascript; charset=utf-8"
+	};
+}
+function currentEnvironment() {
+	return Object.fromEntries(Object.entries(process.env).filter((entry) => entry[1] !== void 0));
+}
+function terminalSize(stdout) {
+	return assertTerminalSize({
+		columns: Math.max(20, stdout.columns || 120),
+		rows: Math.max(10, stdout.rows || 34)
+	});
+}
+function writeToStream(stream, bytes) {
+	return new Promise((resolve, reject) => {
+		stream.write(bytes, (error) => {
+			if (error) reject(error);
+			else resolve();
+		});
+	});
+}
+async function findBrowserExternalAsset(distPath) {
+	const matches = (await fs.readdir(distPath)).filter((entry) => /^__vite-browser-external-[A-Za-z0-9_-]+\.js$/.test(entry));
+	if (matches.length !== 1) throw new LibterminalError("ghostty_unavailable", `expected one ghostty-web browser external asset in ${distPath}, found ${matches.length}`);
+	return path.join(distPath, matches[0]);
+}
+function throwIfAborted(signal) {
+	if (signal?.aborted) throw signal.reason ?? /* @__PURE__ */ new Error("The operation was aborted");
+}
+function noop() {}
+export { GHOSTTY_ASSET_PATHS, attachLocalStdio, ensureNodePtySpawnHelperExecutable, loadNodePtyDriver, readGhosttyAsset, spawnLocalPty };

@@ -1,0 +1,3 @@
+export * from "./index.js";
+export declare const createEngine: (options?: import("./engine.js").EngineOptions) => Promise<import("./engine.js").PdfEngine>, openPdf: (input: import("./input.js").PdfInput, options?: import("./engine.js").OpenPdfOptions) => Promise<import("./engine.js").PdfDocument>, extractPdf: (input: import("./input.js").PdfInput, options?: import("./extract.js").ExtractOptions) => Promise<import("./extract.js").ExtractResult>, releaseExtractEngine: () => Promise<void>;
+//# sourceMappingURL=browser.d.ts.map
