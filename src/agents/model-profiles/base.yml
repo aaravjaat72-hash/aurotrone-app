@@ -11,7 +11,7 @@ metadata:
     - uri: https://github.com/aaravjaat72-hash/aurotrone-app/blob/08d12ec9b0245af4052e6ae7f8231c6f72c92bd3/src/agents/tool-surface-plan.ts#L33-L54
       revision: 08d12ec9b0245af4052e6ae7f8231c6f72c92bd3
 spec:
-  github.com/aaravjaat72-hash/aurotrone-app:
+  aurotrone.example:
     schemaVersion: 1
     embedded:
       chat:

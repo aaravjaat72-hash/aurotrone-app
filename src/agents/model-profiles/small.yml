@@ -25,7 +25,7 @@ spec:
                 Keep reads and reviews read-only. Skip unrequested external or destructive steps. Decide reversible details. Ask about consequential choices.
                 Check changing facts live when possible. Retry weak lookups differently. Flag gaps.
                 Verify each deliverable against the request, separate tested from inferred and stop. Never alter tests or verifiers to pass unless asked.
-  github.com/aaravjaat72-hash/aurotrone-app:
+  aurotrone.example:
     schemaVersion: 1
     embedded:
       chat:
