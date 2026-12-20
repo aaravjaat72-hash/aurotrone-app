@@ -23,7 +23,7 @@ import type {
   ToolDefaultsProjection,
 } from "./model-profile.types.js";
 
-const PROFILE_OWNER_NAMESPACE = "github.com/aaravjaat72-hash/aurotrone-app";
+const PROFILE_OWNER_NAMESPACE = "aurotrone.example";
 
 const toolSearchDefaultsSchema = z.strictObject({
   enabled: z.boolean(),
